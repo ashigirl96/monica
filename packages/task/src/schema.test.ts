@@ -18,6 +18,7 @@ test('the latest task snapshot holds only the task tables', async () => {
     'issue_blocker',
     'pull_request',
     'run',
+    'run_setting',
     'task',
     'task_pull_request',
   ])

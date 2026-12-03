@@ -8,6 +8,7 @@ import { contract } from './contract.ts'
 import { currentTask } from './current.ts'
 import { listTasks } from './list.ts'
 import { admitRun, runButtons } from './run-admission.ts'
+import { labelsOf, runSettingsOf, saveRunSettings } from './run-setting.ts'
 import { showTask } from './show.ts'
 import { syncCommand } from './sync.ts'
 import { internals, type TaskLedger } from './task.ts'
@@ -50,6 +51,19 @@ export const router = os.router({
     reopenTask(internals(context.taskLedger), input),
   ),
   show: os.show.handler(({ context, input }) => showTask(context.db, input.ref)),
+  runSettings: {
+    get: os.runSettings.get.handler(async ({ context, input }) => {
+      const settings = runSettingsOf(context.db, input.repo)
+      return {
+        settings,
+        labels: await labelsOf(internals(context.taskLedger), input.repo, settings),
+      }
+    }),
+    set: os.runSettings.set.handler(({ context, input }) => ({
+      settings: input.settings,
+      savedAt: saveRunSettings(context.db, input.repo, input.settings),
+    })),
+  },
   bench: {
     list: os.bench.list.handler(({ context }) => listBenches(context.db)),
   },

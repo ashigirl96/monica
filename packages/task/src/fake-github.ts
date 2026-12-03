@@ -27,6 +27,7 @@ export function startFakeGitHub() {
   const issues = new Map<string, FakeIssue & { ref: string; id: string }>()
   const pullRequests = new Map<string, FakePullRequest & { ref: string }>()
   const repos = new Map<string, string>()
+  const repoLabels = new Map<string, { name: string; color: string }[]>()
   const failing = new Set<string>()
   const failingBranches = new Set<string>()
   const requests: { repo: string; numbers: number[]; branches: string[] }[] = []
@@ -147,6 +148,15 @@ export function startFakeGitHub() {
           ],
         })
       }
+      const labelsFirst = /MonicaLabels[\s\S]*labels\(first: (\d+)\)/.exec(query)?.[1]
+      if (labelsFirst !== undefined) {
+        const labels = repoLabels.get(caseless(nameWithOwner)) ?? []
+        return Response.json({
+          data: {
+            repository: { nameWithOwner, labels: { nodes: labels.slice(0, Number(labelsFirst)) } },
+          },
+        })
+      }
       const repository: Record<string, unknown> = { nameWithOwner }
       const errors: object[] = []
       for (const number of numbers) {
@@ -207,6 +217,11 @@ export function startFakeGitHub() {
       repos.set(caseless(parseRef(ref).repo), parseRef(ref).repo)
       const id = issues.get(caseless(ref))?.id ?? `I_${issues.size + 1}`
       issues.set(caseless(ref), { ...issue, ref, id })
+    },
+    repoLabel(repo: string, name: string, color: string) {
+      repos.set(caseless(repo), repo)
+      const labels = repoLabels.get(caseless(repo)) ?? []
+      repoLabels.set(caseless(repo), [...labels, { name, color }])
     },
     pullRequest(ref: string, pullRequest: FakePullRequest) {
       pullRequests.set(caseless(ref), { ...pullRequest, ref })

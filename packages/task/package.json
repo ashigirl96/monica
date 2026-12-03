@@ -5,6 +5,7 @@
   "exports": {
     "./schema": "./src/schema.ts",
     "./contract": "./src/contract.ts",
+    "./run-settings": "./src/run-settings.ts",
     "./server": "./src/server.ts",
     "./ui": "./src/ui/index.ts",
     "./cli": "./src/cli.ts"

@@ -46,6 +46,7 @@ entry は層ではなく、import してよい実行環境で切る。domain の
 | `@monica/chat/native-host` | React と CSS を引かずに使えるよう、ui の index と分ける | browser（Chrome Extension） | `@monica/chat/ui`、apps/extension の service worker |
 | `@monica/chat/page-translation` | Page Translation で Browser Tab に注入する script が呼ぶ。Defuddle を含む | browser（Browser Tab の isolated world） | apps/extension の注入する script だけ |
 | `@monica/chat/page-translation-relay` | Page Translation の ⌥A の受け口と、Backend への中継とバッジと、オンにした Browser Tab の遷移先への入れ直し。service worker が起きるたびに読むので、Defuddle を引かないよう上と分ける | browser（Chrome Extension） | apps/extension の service worker |
+| `@monica/task/run-settings` | Run Settings の zod schema と、解決・展開・送れるかの判定の純粋な関数。contract の写しではなく、content script が drizzle と oRPC の contract を引かずに使うために分ける | どこでも | apps/extension の content script、自分の contract と server |
 | `@monica/<d>/testing` | 他の package のテストに出す fake | Bun | 他 package のテストと `testing.ts` |
 | `@monica/chat/html-worker`・`@monica/chat/pdf-worker` | HTML と PDF を本文にする Bun の Worker の module | Bun の Worker | apps/backend の Worker の entrypoint だけ |
 

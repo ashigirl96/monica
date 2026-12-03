@@ -9,6 +9,7 @@ import { type Bench, type BenchDeps, prepareBench } from './bench.ts'
 import type { RunOutput } from './contract.ts'
 import type { FoundTask } from './open-task.ts'
 import { formatRef } from './ref.ts'
+import { DEFAULT_PROMPT, type ResolvedRunSettings, unsendableReason } from './run-settings.ts'
 
 export type Launch = {
   ref: string
@@ -25,7 +26,15 @@ export type Launch = {
 export function openRun(
   deps: BenchDeps,
   launch: Launch,
-  { prompt, tracked }: { prompt: string | undefined; tracked: boolean },
+  {
+    prompt,
+    settings,
+    tracked,
+  }: {
+    prompt: string | undefined
+    settings: Pick<ResolvedRunSettings, 'model' | 'effort'>
+    tracked: boolean
+  },
   recheck: (tx: Tx, current: FoundTask) => void,
 ): RunOutput {
   const opened = deps.reservations.openRunTab(
@@ -36,7 +45,7 @@ export function openRun(
       return deps.workbenchLedger.openTab(tx, {
         runspaceId: launch.bench.runspaceId,
         cwd: launch.tabCwd,
-        input: `${claudeCommand(launch, prompt)}\r`,
+        input: `${claudeCommand(launch, prompt, settings)}\r`,
       })
     },
   )
@@ -91,19 +100,10 @@ export async function newRun(
   }
 }
 
-const DEFAULT_PROMPT = '/tackle'
-
-// 空の prompt は素の claude を起こす抜け道になり、shell に打鍵した制御文字は Enter や Ctrl-C として働く。
 export function refuseUnsendable(prompt: string | undefined) {
   if (prompt === undefined) return
-  if (prompt.trim() === '') throw unsendable(`is empty; leave it out to send ${DEFAULT_PROMPT}`)
-  if (/\p{Cc}/u.test(prompt)) {
-    throw unsendable(
-      'has a control character such as a newline, which the shell would take as a key',
-    )
-  }
-  if (prompt.startsWith('-'))
-    throw unsendable('starts with -, which claude would read as an option')
+  const reason = unsendableReason(prompt)
+  if (reason) throw new ORPCError('BAD_REQUEST', { message: `the prompt ${reason}` })
 }
 
 // claude --resume は Agent Session Transcript から会話を読むので、それの無い Agent Session を fork した claude は Tab で落ちる。
@@ -122,18 +122,18 @@ export function refuseUnforkable(reader: Pick<Db, 'select'>, fork: string | unde
   }
 }
 
-function unsendable(reason: string) {
-  return new ORPCError('BAD_REQUEST', { message: `the prompt ${reason}` })
-}
-
 // resume する claude は tackle の途中か後なので、既定の prompt を送ると branch を切るところからやり直す。
-function claudeCommand({ resumed, forked }: Launch, prompt: string | undefined): string {
+function claudeCommand(
+  { resumed, forked }: Launch,
+  prompt: string | undefined,
+  { model, effort }: Pick<ResolvedRunSettings, 'model' | 'effort'>,
+): string {
   const forkArgs = forked === null ? [] : ['--resume', quote(forked), '--fork-session']
   const words =
     resumed === null
       ? [...forkArgs, quote(prompt ?? DEFAULT_PROMPT)]
       : ['--resume', quote(resumed), ...(prompt === undefined ? [] : [quote(prompt)])]
-  return ['claude', '--effort', 'medium', '--model', 'opus', ...words].join(' ')
+  return ['claude', '--effort', effort, '--model', model, ...words].join(' ')
 }
 
 // single quote の中では ' を escape できないので、一度閉じて \' を挟み、開き直す。

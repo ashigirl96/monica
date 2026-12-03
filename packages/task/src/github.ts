@@ -115,25 +115,7 @@ export async function queryIssues(
   asked: AskedIssue[],
   signal: AbortSignal,
 ): Promise<IssuesAnswer> {
-  const [owner, name] = repo.split('/')
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      authorization: `bearer ${token}`,
-      'content-type': 'application/json',
-      'user-agent': 'monica',
-    },
-    body: JSON.stringify({ query: issuesQuery(asked), variables: { owner, name } }),
-    signal,
-  })
-  const text = await response.text()
-  if (!response.ok) throw new Error(`GitHub answered ${response.status}: ${oneLine(text)}`)
-  const body = GraphQLResponse.parse(JSON.parse(text))
-  const reason = () => body.errors?.map((e) => e.message).join('; ')
-  if (!body.data) throw new Error(reason() || 'GitHub returned no data')
-  // repo ごと返らないのは多くが権限の喪失（gh のアカウント違い・SSO）で、写しが黙って古くなるので失敗にする。
-  const repository = body.data.repository
-  if (!repository) throw new RepositoryNotFound(reason() || `GitHub could not resolve ${repo}`)
+  const repository = await queryRepository({ url, token }, repo, issuesQuery(asked), signal)
   const issues: GitHubIssue[] = []
   const missing: IssueRef[] = []
   for (const { number, benchBranch } of asked) {
@@ -159,6 +141,58 @@ export async function queryIssues(
     })
   }
   return { issues, missing }
+}
+
+async function queryRepository(
+  { url, token }: { url: string; token: string },
+  repo: string,
+  query: string,
+  signal: AbortSignal,
+) {
+  const [owner, name] = repo.split('/')
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      authorization: `bearer ${token}`,
+      'content-type': 'application/json',
+      'user-agent': 'monica',
+    },
+    body: JSON.stringify({ query, variables: { owner, name } }),
+    signal,
+  })
+  const text = await response.text()
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}: ${oneLine(text)}`)
+  const body = GraphQLResponse.parse(JSON.parse(text))
+  const reason = () => body.errors?.map((e) => e.message).join('; ')
+  if (!body.data) throw new Error(reason() || 'GitHub returned no data')
+  // repo ごと返らないのは多くが権限の喪失（gh のアカウント違い・SSO）で、写しが黙って古くなるので失敗にする。
+  const repository = body.data.repository
+  if (!repository) throw new RepositoryNotFound(reason() || `GitHub could not resolve ${repo}`)
+  return repository
+}
+
+export type RepoLabel = { name: string; color: string | null }
+
+const LabelsNode = z.object({
+  labels: z.object({
+    nodes: z.array(z.object({ name: z.string(), color: z.string() }).nullable()),
+  }),
+})
+
+export async function queryLabels(
+  github: { url: string; token: string },
+  repo: string,
+  signal: AbortSignal,
+): Promise<RepoLabel[]> {
+  const query = `query MonicaLabels($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    labels(first: 100) { nodes { name color } }
+  }
+}
+`
+  const { labels } = LabelsNode.parse(await queryRepository(github, repo, query, signal))
+  return labels.nodes.flatMap((label) => (label ? [label] : []))
 }
 
 function pullRequestsOf(connection: z.infer<typeof PullRequests>): GitHubPullRequest[] | null {

@@ -271,8 +271,16 @@ _Avoid_: 翻訳（単独で使うと Chat で訳させることと紛れる）, 
 質問を送った時に Current Page から読み取った、そのページの URL・title・本文・選択範囲と、添えたならスクリーンショット。質問 1 つに 1 つある。読めなかったときは、読めなかったことと、その理由を持つ。
 _Avoid_: ページの情報, page context, capture（スクリーンショットの撮影と紛れる）
 
+**Run Settings（実行設定）**:
+repo ごとに Backend が持つ、Run を起こす claude の model・effort・初めの prompt の設定。どのラベルにも当たらないときの既定と、Label Override の並びから成る。Run Button と CLI の `run` のどちらで起こす Run にも、Backend が起こすときに同じ規則で当てる。各欄は、Issue のラベルに当たる Label Override のうち並びが先のもので、その欄を決めているものが取り、無ければ既定を使う。prompt は `{rule}`（ラベルの規則が選ぶ prompt）と `{n}`（Issue の番号）を含められ、決まらなければ今までどおりラベルの規則が選ぶ。CLI が prompt を明示したときはそれが先に立ち、resume は prompt を送らない。設定の無い repo は、opus・medium・ラベルの規則の prompt になる。Chrome Extension が repo の最上位の画面の README の上に出すパネルから編集し、変更は自動で保存する。repo を改名すると、旧名で保存した設定は使われなくなる。
+_Avoid_: Run Config, Run Preset, プロジェクト設定（repo ごとの設定で、Repo の語と Project の語が紛れる）
+
+**Label Override（ラベルの上書き）**:
+Run Settings の中の、1 つのラベルに結び付けた model・effort・prompt の上書き。欄ごとに空にでき、空の欄は並びが後の Label Override か既定の値を使う。並びが優先順で、同じラベルは 1 つしか持てない。
+_Avoid_: Label Rule（Run の prompt を選ぶラベルの規則と紛れる）, ラベル設定
+
 **Run Button（実行ボタン）**:
-Chrome Extension が GitHub の Issues の一覧の行と Issue の画面の header に差し込む、その Issue の Task の Run を起こすボタン。Task が closed なら、Run の代わりに Task を reopen する。出すか、どの prompt で起こすか、押せない理由は、Backend が GitHub の今の Issue と Task Ledger から決める。状態は、新しい Run を起こす（`Run`）、Ended の Run を resume する（`Resume`）、live な Run があるか、Run Launch の間で押せない（`Running`）、closed な Task を reopen するだけで Run は起こさない（`Reopen`）、規則が断り押せない（closed な Issue や open な Blocker などの理由を tooltip に出す）のどれか。closed な Issue と open な Blocker が止めるのは新しい Run だけで、live な Run や Ended の Run があれば `Running` か `Resume` になる。押した時に Backend の決める状態が、画面に出ていた状態と違えば、何もせずに今の状態に描き直す。GitHub から読めなかった Issue には出さない。
+Chrome Extension が GitHub の Issues の一覧の行と Issue の画面の header に差し込む、その Issue の Task の Run を起こすボタン。Task が closed なら、Run の代わりに Task を reopen する。出すか、どの prompt で起こすか、押せない理由は、Backend が GitHub の今の Issue と Task Ledger から決める。状態は、新しい Run を起こす（`Run`）、Ended の Run を resume する（`Resume`）、live な Run があるか、Run Launch の間で押せない（`Running`）、closed な Task を reopen するだけで Run は起こさない（`Reopen`）、規則が断り押せない（closed な Issue や open な Blocker などの理由を tooltip に出す）のどれか。closed な Issue と open な Blocker が止めるのは新しい Run だけで、live な Run や Ended の Run があれば `Running` か `Resume` になる。押した時に Backend の決める状態が、画面に出ていた状態と違えば、何もせずに今の状態に描き直す。GitHub から読めなかった Issue には出さない。新しい Run の claude の model・effort・初めの prompt は、Run Settings があればそれで決まる。
 _Avoid_: Run（単独ではボタンを指さない）, 押せない Run（押せない状態の Run Button）
 
 **Backend Unreachable（バックエンドに届かない）**:
