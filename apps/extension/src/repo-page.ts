@@ -16,6 +16,7 @@ const REPO_ROOT = /^\/([^/]+)\/([^/]+)\/?$/
 // GitHub は class 名の形を画面ごとに変え、README の section はログインせずに README の無い repo を開くと無いので、testid の付いた file の一覧を目印にする。
 const FILE_LIST = '[data-testid="directory-content"]'
 const SAVE_DELAY_MS = 500
+const GITHUB_ASSETS = 'https://github.githubassets.com'
 const MODELS = ModelSchema.options
 const EFFORTS = EffortSchema.options
 
@@ -57,6 +58,13 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+// GitHub のページの script が値を書き換えて送った event では保存しない。保存した prompt は次の Run で claude に渡るため。
+function trusted<E extends Event>(handler: (event: E) => void): (event: E) => void {
+  return (event) => {
+    if (event.isTrusted) handler(event)
+  }
+}
+
 function pill(name: string, color: string | null): HTMLElement {
   const label = el('span', { class: 'IssueLabel', textContent: name })
   if (color === null) return label
@@ -78,7 +86,10 @@ function select<T extends string>(
     node.append(el('option', { value: '', textContent: inheritedText }))
   for (const option of options) node.append(el('option', { value: option, textContent: option }))
   node.value = value ?? ''
-  node.addEventListener('change', () => onChange(node.value === '' ? null : (node.value as T)))
+  node.addEventListener(
+    'change',
+    trusted(() => onChange(node.value === '' ? null : (node.value as T))),
+  )
   return node
 }
 
@@ -100,11 +111,14 @@ function promptInput(
   const problem = el('div', { class: 'f6', style: 'color:var(--fgColor-danger, #d1242f)' })
   const show = (prompt: string | null) => (problem.textContent = problemOf(prompt) ?? '')
   show(value)
-  input.addEventListener('input', () => {
-    const next = input.value === '' ? null : input.value
-    show(next)
-    onChange(next)
-  })
+  input.addEventListener(
+    'input',
+    trusted(() => {
+      const next = input.value === '' ? null : input.value
+      show(next)
+      onChange(next)
+    }),
+  )
   return { cell: el('td', {}, input, problem), input }
 }
 
@@ -113,11 +127,12 @@ function createPanel(repo: string): Panel {
   root.dataset.monicaRunSettings = repo
   // GitHub のページの script は event を出さずに入力欄の値を書き換えられ、次の本物の打鍵でその値ごと保存させられるので、ページから辿れない closed な shadow root に入れる。
   const shadow = root.attachShadow({ mode: 'closed' })
-  const box = el('div', { class: 'Box mb-3' })
-  // shadow root には GitHub の CSS が届かないので、同じ stylesheet を中にも読む。
-  for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
-    shadow.append(link.cloneNode())
+  // shadow root には GitHub の CSS が届かない。ページの link を写すと onload などの属性ごと写り、その handler がページに shadow root を渡すので、GitHub の配信元の URL だけを新しい link に写す。
+  for (const { href } of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+    if (URL.parse(href)?.origin === GITHUB_ASSETS)
+      shadow.append(el('link', { rel: 'stylesheet', href }))
   }
+  const box = el('div', { class: 'Box mb-3' })
   shadow.append(box)
   const toggle = el('button', { type: 'button', class: 'btn-octicon', ariaExpanded: 'true' })
   const summary = el('span', { class: 'color-fg-muted f6', hidden: true })
@@ -255,7 +270,7 @@ function createPanel(repo: string): Panel {
         textContent: text,
         title,
         disabled,
-        onclick: onClick,
+        onclick: trusted(onClick),
       })
     refreshInherited.push(() => {
       const current = settings?.defaults
@@ -341,10 +356,13 @@ function createPanel(repo: string): Panel {
     for (const { name } of labels.filter((label) => !overridden.has(label.name))) {
       add.append(el('option', { value: name, textContent: name }))
     }
-    add.addEventListener('change', () => {
-      if (add.value)
-        restructure([...overrides, { label: add.value, model: null, effort: null, prompt: null }])
-    })
+    add.addEventListener(
+      'change',
+      trusted(() => {
+        if (add.value)
+          restructure([...overrides, { label: add.value, model: null, effort: null, prompt: null }])
+      }),
+    )
     body.replaceChildren(
       table,
       el(
