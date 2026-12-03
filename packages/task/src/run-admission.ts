@@ -26,6 +26,8 @@ import {
   refuseUnsendable,
   resumeOf,
 } from './run-claude.ts'
+import { runSettingsOf } from './run-setting.ts'
+import { DEFAULT_PROMPT, expandPrompt, resolveRunSettings } from './run-settings.ts'
 import { liveRunsOf, runToResume } from './run.ts'
 import { issue } from './schema.ts'
 import type { SyncDeps } from './sync.ts'
@@ -201,6 +203,7 @@ async function launch(
   let launching: Launchable
   let opening: Launch
   const { facts } = starting
+  const settings = resolveRunSettings(runSettingsOf(deps.db, facts.repo), facts.labels)
   let typed = prompt
   if (starting.type === 'resume') {
     launching = starting
@@ -209,14 +212,31 @@ async function launch(
     const decided = decideNew(facts, rules)
     if (!isLaunchable(decided)) throw new Refused(decided)
     launching = decided
-    typed = rules.via === 'button' ? decided.kind && promptOf(decided.kind, facts) : prompt
+    const rule = rules.via === 'button' && decided.kind ? promptOf(decided.kind, facts) : undefined
+    typed = newRunPrompt(prompt, rule, settings.prompt, facts.number)
     opening = await newRun(deps, starting.found, inPlace, starting.warnings, rules.fork)
   }
-  return openRun(deps, opening, { prompt: typed, tracked: admitted.tracked }, (tx, current) => {
-    // GitHub と Bench の準備を待つ間に、この Task か spec の Run が起動しうる。
-    const changed = recheck(tx, deps.reservations, current, facts, launching, rules)
-    if (changed) throw new Refused(changed)
-  })
+  return openRun(
+    deps,
+    opening,
+    { prompt: typed, settings, tracked: admitted.tracked },
+    (tx, current) => {
+      // GitHub と Bench の準備を待つ間に、この Task か spec の Run が起動しうる。
+      const changed = recheck(tx, deps.reservations, current, facts, launching, rules)
+      if (changed) throw new Refused(changed)
+    },
+  )
+}
+
+function newRunPrompt(
+  given: string | undefined,
+  rule: string | undefined,
+  template: string | null,
+  number: number,
+): string | undefined {
+  if (given !== undefined) return given
+  if (template === null) return rule
+  return expandPrompt(template, { rule: rule ?? DEFAULT_PROMPT, number })
 }
 
 function cliError(refusal: Refusal, errors: RunErrors): Error {

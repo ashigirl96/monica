@@ -168,11 +168,15 @@ const clientInterceptors = [usageLedger.count]
 const handler = new RPCHandler(os.$context<TokenContext>().router(tokenRouter), {
   clientInterceptors,
 })
-// Chrome Extension に渡す token は chat と、prompt を受け取らない task の procedure だけを持つ handler に通すので、path の書き方で workbench や task.run に届くことは無い。
+// Run Settings は次の Run の prompt を書けるが、GitHub の repo ページのパネルで編集するために、ユーザーが承知のうえで Chrome Extension の token にも開く。
 const extensionHandler = new RPCHandler(
   os.$context<TokenContext>().router({
     chat: chatRouter,
-    task: { runButtons: taskRouter.runButtons, press: taskRouter.press },
+    task: {
+      runButtons: taskRouter.runButtons,
+      press: taskRouter.press,
+      runSettings: taskRouter.runSettings,
+    },
   }),
   { clientInterceptors },
 )

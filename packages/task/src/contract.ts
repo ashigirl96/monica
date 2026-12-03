@@ -3,7 +3,10 @@ import { eventIterator, oc } from '@orpc/contract'
 import { createSchemaFactory } from 'drizzle-zod'
 import { z } from 'zod'
 
+import { RunSettingsSchema } from './run-settings.ts'
 import { bench, issue, run } from './schema.ts'
+
+export * from './run-settings.ts'
 
 const meta = oc.$meta<{ description?: string; cli?: boolean }>({})
 const { createSelectSchema } = createSchemaFactory({ coerce: { date: true } })
@@ -226,8 +229,31 @@ export const BenchItemSchema = z.object({
   setupState: BenchSchema.shape.setupState,
 })
 
+export const RepoLabelSchema = z.object({
+  name: z.string(),
+  color: z.string().nullable().describe('the hex color GitHub gives the label, without #'),
+})
+
+const RunSettingsRepoSchema = z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'expected owner/repo')
+
+export const RunSettingsOutputSchema = z.object({
+  settings: RunSettingsSchema,
+  labels: z
+    .array(RepoLabelSchema)
+    .describe(
+      'the labels of the repo; when GitHub cannot be read, those of its Issue copies and of the overrides, with no color',
+    ),
+})
+
+export const SaveRunSettingsOutputSchema = z.object({
+  settings: RunSettingsSchema,
+  savedAt: z.date(),
+})
+
 export type SyncOutput = z.infer<typeof SyncOutputSchema>
 export type ListOutput = z.infer<typeof ListOutputSchema>
+export type RepoLabel = z.infer<typeof RepoLabelSchema>
+export type RunSettingsOutput = z.infer<typeof RunSettingsOutputSchema>
 export type RunOutput = z.infer<typeof RunOutputSchema>
 export type PromptKind = z.infer<typeof PromptKindSchema>
 export type RunButton = z.infer<typeof RunButtonSchema>
@@ -357,6 +383,21 @@ export const contract = {
     })
     .input(z.object({ ref }))
     .output(ShowOutputSchema),
+  runSettings: {
+    get: meta
+      .meta({
+        description:
+          'Tell the model, effort and first prompt a Run of a repo starts with, and the labels the overrides can name',
+      })
+      .input(z.object({ repo: RunSettingsRepoSchema }))
+      .output(RunSettingsOutputSchema),
+    set: meta
+      .meta({
+        description: 'Replace the model, effort and first prompt a Run of a repo starts with',
+      })
+      .input(z.object({ repo: RunSettingsRepoSchema, settings: RunSettingsSchema }))
+      .output(SaveRunSettingsOutputSchema),
+  },
   bench: {
     list: meta
       .meta({ description: 'List the Benches with the labels of their Tasks' })

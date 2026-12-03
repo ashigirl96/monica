@@ -219,8 +219,8 @@ test('the token listener carries workbench, task, job, chat and study but not no
   expect((await viaToken(backend, 'study/send', INVALID_SEND)).status).toBe(400)
 })
 
-// Chrome Extension で script が動いても、任意の prompt を打つ task.run や shell に打鍵する workbench.openTab には届かせない。
-test('the Chrome Extension token in backend.json opens only chat and the Run Button procedures of task on the token listener, the full token opens everything, and no token opens nothing', async () => {
+// Chrome Extension で script が動いても、任意の prompt を打つ task.run や shell に打鍵する workbench.openTab には届かせない。Run Settings の prompt は例外として書ける。
+test('the Chrome Extension token in backend.json opens only chat and the Run Button and Run Settings procedures of task on the token listener, the full token opens everything, and no token opens nothing', async () => {
   const backend = await startBackend(freePort())
   const endpoint = endpointFile(backend.home)
   const viaExtensionToken = { port: backend.port, token: endpoint.extensionToken }
@@ -236,11 +236,16 @@ test('the Chrome Extension token in backend.json opens only chat and the Run But
     (await viaToken(viaExtensionToken, 'chat/translateSegments', INVALID_SEGMENTS)).status,
   ).toBe(400)
   // 不正な input は handler の前で 400 になるので、本物の GitHub に届かずに口に載っているかを見られる。
-  for (const path of ['task/runButtons', 'task/press']) {
-    expect([path, (await viaToken(viaExtensionToken, path, { ref: 1, refs: 1 })).status]).toEqual([
+  for (const path of [
+    'task/runButtons',
+    'task/press',
+    'task/runSettings/get',
+    'task/runSettings/set',
+  ]) {
+    expect([
       path,
-      400,
-    ])
+      (await viaToken(viaExtensionToken, path, { ref: 1, refs: 1, repo: 1 })).status,
+    ]).toEqual([path, 400])
     expect([path, (await viaToken({ port: backend.port }, path)).status]).toEqual([path, 401])
   }
   for (const path of ['task/runFromButton', 'task/reopenFromButton']) {

@@ -119,3 +119,9 @@ export const bench = sqliteTable('bench', {
   createdAt: timestamp('created_at').notNull(),
   preparedAt: timestamp('prepared_at'),
 })
+
+export const runSetting = sqliteTable('run_setting', {
+  repo: text('repo').primaryKey(),
+  settings: text('settings', { mode: 'json' }).notNull(),
+  updatedAt: timestamp('updated_at').notNull(),
+})
