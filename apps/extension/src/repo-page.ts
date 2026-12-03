@@ -16,7 +16,36 @@ const REPO_ROOT = /^\/([^/]+)\/([^/]+)\/?$/
 // GitHub は class 名の形を画面ごとに変え、README の section はログインせずに README の無い repo を開くと無いので、testid の付いた file の一覧を目印にする。
 const FILE_LIST = '[data-testid="directory-content"]'
 const SAVE_DELAY_MS = 500
-const GITHUB_ASSETS = 'https://github.githubassets.com'
+// GitHub の CSS は shadow root に届かず、ログインの有無で読む stylesheet も変わるので、パネルの CSS は自分で持ち、色だけ GitHub の CSS 変数から受け継ぐ。
+const PANEL_CSS = `
+:host { display: block; margin-top: 16px; }
+.panel { border: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 6px; color: var(--fgColor-default, #1f2328); background: var(--bgColor-default, #fff); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+.header { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bgColor-muted, #f6f8fa); border-bottom: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 6px 6px 0 0; }
+.panel.closed .header { border-bottom: 0; border-radius: 6px; }
+.title { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
+.muted { color: var(--fgColor-muted, #59636e); font-size: 12px; }
+.body { padding: 4px 16px 16px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th { padding: 8px; text-align: left; font-size: 12px; font-weight: 600; color: var(--fgColor-muted, #59636e); }
+td { padding: 6px 8px; border-top: 1px solid var(--borderColor-muted, #d1d9e0b3); vertical-align: middle; }
+tr.default td { background: var(--bgColor-muted, #f6f8fa); }
+.control { box-sizing: border-box; height: 28px; max-width: 100%; padding: 0 8px; font: inherit; font-size: 12px; color: var(--fgColor-default, #1f2328); background: var(--bgColor-default, #fff); border: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 6px; }
+.control:focus-visible { outline: 2px solid var(--focus-outlineColor, #0969da); outline-offset: -1px; }
+.control::placeholder, select.inherit { color: var(--fgColor-muted, #59636e); }
+.control { width: 100%; }
+.footer .control { width: auto; }
+.label { display: inline-block; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; padding: 0 7px; font-size: 12px; font-weight: 500; line-height: 18px; border: 1px solid var(--borderColor-default, #d1d9e0); border-radius: 2em; }
+.rank { margin-right: 4px; color: var(--fgColor-muted, #59636e); font-size: 12px; }
+.actions { text-align: right; white-space: nowrap; }
+.icon { padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--fgColor-muted, #59636e); font: inherit; cursor: pointer; }
+.icon:hover:not(:disabled) { color: var(--fgColor-default, #1f2328); background: var(--bgColor-neutral-muted, #818b981f); }
+.icon:disabled { opacity: 0.35; cursor: default; }
+.problem { margin-top: 2px; color: var(--fgColor-danger, #d1242f); font-size: 12px; }
+.problem:empty { display: none; }
+.footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.help { margin-top: 6px; }
+code { padding: 1px 4px; border-radius: 4px; background: var(--bgColor-neutral-muted, #818b981f); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+`
 const MODELS = ModelSchema.options
 const EFFORTS = EffortSchema.options
 
@@ -66,11 +95,10 @@ function trusted<E extends Event>(handler: (event: E) => void): (event: E) => vo
 }
 
 function pill(name: string, color: string | null): HTMLElement {
-  const label = el('span', { class: 'IssueLabel', textContent: name })
+  const label = el('span', { class: 'label', textContent: name, title: name })
   if (color === null) return label
-  const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(color.slice(i, i + 2), 16))
-  const dark = (r ?? 0) * 0.3 + (g ?? 0) * 0.59 + (b ?? 0) * 0.11 < 140
-  label.style.cssText = `background:#${color};color:${dark ? '#fff' : '#24292f'};border:1px solid ${color === 'ffffff' ? '#d0d7de' : 'transparent'}`
+  // 明るいテーマでも暗いテーマでも読めるよう、ラベルの色を文字色と混ぜる。
+  label.style.cssText = `background:color-mix(in srgb, #${color} 18%, transparent);border-color:color-mix(in srgb, #${color} 45%, transparent);color:color-mix(in srgb, #${color} 55%, var(--fgColor-default, #1f2328))`
   return label
 }
 
@@ -81,14 +109,18 @@ function select<T extends string>(
   value: T | null,
   { inheritedText, onChange }: { inheritedText?: string; onChange: (value: T | null) => void },
 ): HTMLSelectElement {
-  const node = el('select', { class: 'form-select select-sm' })
+  const node = el('select', { class: 'control' })
   if (inheritedText !== undefined)
     node.append(el('option', { value: '', textContent: inheritedText }))
   for (const option of options) node.append(el('option', { value: option, textContent: option }))
   node.value = value ?? ''
+  node.classList.toggle('inherit', node.value === '')
   node.addEventListener(
     'change',
-    trusted(() => onChange(node.value === '' ? null : (node.value as T))),
+    trusted(() => {
+      node.classList.toggle('inherit', node.value === '')
+      onChange(node.value === '' ? null : (node.value as T))
+    }),
   )
   return node
 }
@@ -104,11 +136,11 @@ function promptInput(
   onChange: (value: string | null) => void,
 ): { cell: HTMLElement; input: HTMLInputElement } {
   const input = el('input', {
-    class: 'form-control input-sm width-full',
+    class: 'control',
     value: value ?? '',
     placeholder,
   })
-  const problem = el('div', { class: 'f6', style: 'color:var(--fgColor-danger, #d1242f)' })
+  const problem = el('div', { class: 'problem' })
   const show = (prompt: string | null) => (problem.textContent = problemOf(prompt) ?? '')
   show(value)
   input.addEventListener(
@@ -127,26 +159,24 @@ function createPanel(repo: string): Panel {
   root.dataset.monicaRunSettings = repo
   // GitHub のページの script は event を出さずに入力欄の値を書き換えられ、次の本物の打鍵でその値ごと保存させられるので、ページから辿れない closed な shadow root に入れる。
   const shadow = root.attachShadow({ mode: 'closed' })
-  // shadow root には GitHub の CSS が届かない。ページの link を写すと onload などの属性ごと写り、その handler がページに shadow root を渡すので、GitHub の配信元の URL だけを新しい link に写す。
-  for (const { href } of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
-    if (URL.parse(href)?.origin === GITHUB_ASSETS)
-      shadow.append(el('link', { rel: 'stylesheet', href }))
-  }
-  const box = el('div', { class: 'Box mb-3' })
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(PANEL_CSS)
+  shadow.adoptedStyleSheets = [sheet]
+  const box = el('div', { class: 'panel' })
   shadow.append(box)
-  const toggle = el('button', { type: 'button', class: 'btn-octicon', ariaExpanded: 'true' })
-  const summary = el('span', { class: 'color-fg-muted f6', hidden: true })
-  const statusText = el('span', { class: 'f6 color-fg-muted' })
+  const toggle = el('button', { type: 'button', class: 'icon', ariaExpanded: 'true' })
+  const summary = el('span', { class: 'muted', hidden: true })
+  const statusText = el('span', { class: 'muted' })
   statusText.setAttribute('aria-live', 'polite')
   const header = el(
     'div',
-    { class: 'Box-header d-flex flex-items-center', style: 'gap:8px' },
+    { class: 'header' },
     toggle,
-    el('h3', { class: 'Box-title flex-1', textContent: 'Claude Code の Run 設定' }),
+    el('h3', { class: 'title', textContent: 'Claude Code の Run 設定' }),
     summary,
     statusText,
   )
-  const body = el('div', { class: 'Box-body', textContent: '読み込み中…' })
+  const body = el('div', { class: 'body', textContent: '読み込み中…' })
   box.append(header, body)
 
   let settings: RunSettings | null = null
@@ -173,6 +203,7 @@ function createPanel(repo: string): Panel {
       summary.textContent = `${model} · ${effort} · ${prompt ?? 'ラベルの規則のプロンプト'} · 上書き ${settings.overrides.length} 件`
     }
     body.hidden = !open
+    box.classList.toggle('closed', !open)
     statusText.textContent = {
       idle: '変更は自動で保存',
       saving: '保存中…',
@@ -266,7 +297,7 @@ function createPanel(repo: string): Panel {
     const button = (text: string, title: string, disabled: boolean, onClick: () => void) =>
       el('button', {
         type: 'button',
-        class: 'btn-octicon',
+        class: 'icon',
         textContent: text,
         title,
         disabled,
@@ -285,7 +316,7 @@ function createPanel(repo: string): Panel {
       el(
         'td',
         {},
-        el('span', { class: 'color-fg-muted f6', textContent: `${index + 1}. ` }),
+        el('span', { class: 'rank', textContent: `${index + 1}.` }),
         pill(o.label, labelColor(o.label)),
       ),
       el('td', {}, model),
@@ -293,7 +324,7 @@ function createPanel(repo: string): Panel {
       prompt.cell,
       el(
         'td',
-        { style: 'text-align:right;white-space:nowrap' },
+        { class: 'actions' },
         button('↑', '優先度を上げる', index === 0, () => move(index, -1)),
         button('↓', '優先度を下げる', index === count - 1, () => move(index, 1)),
         button('✕', '上書きを消す', false, () =>
@@ -311,17 +342,17 @@ function createPanel(repo: string): Panel {
       'tr',
       {},
       ...['対象', 'Model', 'Effort', '初期プロンプト', ''].map((text) =>
-        el('th', { textContent: text, style: 'text-align:left;padding:4px' }),
+        el('th', { textContent: text }),
       ),
     )
     const defaultRow = el(
       'tr',
-      { style: 'background:var(--bgColor-muted, #f6f8fa)' },
+      { class: 'default' },
       el(
         'td',
         {},
         el('b', { textContent: 'プロジェクト既定' }),
-        el('div', { class: 'f6 color-fg-muted', textContent: 'どのラベルにも当たらない欄' }),
+        el('div', { class: 'muted', textContent: 'どのラベルにも当たらない欄' }),
       ),
       el(
         'td',
@@ -342,15 +373,21 @@ function createPanel(repo: string): Panel {
     )
     const table = el(
       'table',
-      { style: 'width:100%;border-collapse:separate;border-spacing:0 4px' },
+      {},
+      el(
+        'colgroup',
+        {},
+        ...['24%', '120px', '120px', '', '88px'].map((width) =>
+          el('col', { style: width && `width:${width}` }),
+        ),
+      ),
       el('thead', {}, head),
       el('tbody', {}, ...overrides.map((o, i) => overrideRow(o, i, defaults)), defaultRow),
     )
-    for (const cell of table.querySelectorAll('td')) cell.style.padding = '2px 4px'
     const overridden = new Set(overrides.map((o) => o.label))
     const add = el(
       'select',
-      { class: 'form-select select-sm' },
+      { class: 'control' },
       el('option', { value: '', textContent: '＋ ラベルの上書きを足す…' }),
     )
     for (const { name } of labels.filter((label) => !overridden.has(label.name))) {
@@ -367,20 +404,20 @@ function createPanel(repo: string): Panel {
       table,
       el(
         'div',
-        { class: 'd-flex flex-items-center mt-2', style: 'gap:8px' },
+        { class: 'footer' },
         add,
         el('span', {
-          class: 'f6 color-fg-muted',
+          class: 'muted',
           textContent: '上の行ほど優先。空の欄（↓）は下の行の値を使う。',
         }),
       ),
       el(
         'div',
-        { class: 'f6 color-fg-muted mt-1' },
+        { class: 'muted help' },
         el('code', { textContent: '{rule}' }),
-        'はラベルの規則のプロンプト、',
+        ' はラベルの規則のプロンプト、',
         el('code', { textContent: '{n}' }),
-        'は Issue の番号に置き換わる。',
+        ' は Issue の番号に置き換わる。',
       ),
     )
     renderHeader()
