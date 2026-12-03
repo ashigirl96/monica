@@ -32,9 +32,10 @@ const manifest = defineManifest(({ mode }) => ({
   action: { default_icon: ICONS },
   background: { service_worker: 'src/background.ts', type: 'module' },
   side_panel: { default_path: 'src/sidepanel/index.html' },
-  // GitHub の Issues の一覧の行と Issue の画面の header に Run ボタンを差し込む。GitHub は `/` や `/issues` からも client 側で移り、
-  // そこでは注入されないので、github.com の画面すべてに注入し、一覧か Issue の画面かは script が URL で見る。
-  content_scripts: [{ matches: ['https://github.com/*'], js: ['src/issues-page.ts'] }],
+  // GitHub は `/` や `/issues` からも client 側で移り、そこでは注入されないので、github.com の画面すべてに注入し、どの画面かは script が URL で見る。
+  content_scripts: [
+    { matches: ['https://github.com/*'], js: ['src/issues-page.ts', 'src/repo-page.ts'] },
+  ],
   // ⌥A で Current Page の本文を日本語に置き換え、もう一度押すと原文に戻す（Page Translation）。
   commands: {
     'page-translation': {

@@ -254,6 +254,7 @@ export type SyncOutput = z.infer<typeof SyncOutputSchema>
 export type ListOutput = z.infer<typeof ListOutputSchema>
 export type RepoLabel = z.infer<typeof RepoLabelSchema>
 export type RunSettingsOutput = z.infer<typeof RunSettingsOutputSchema>
+export type SaveRunSettingsOutput = z.infer<typeof SaveRunSettingsOutputSchema>
 export type RunOutput = z.infer<typeof RunOutputSchema>
 export type PromptKind = z.infer<typeof PromptKindSchema>
 export type RunButton = z.infer<typeof RunButtonSchema>

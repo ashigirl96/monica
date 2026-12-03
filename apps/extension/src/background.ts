@@ -10,6 +10,7 @@ import { savedChatKey } from '@monica/chat/saved-chat'
 import pageTranslationResume from './page-translation-resume.ts?script&iife'
 import pageTranslation from './page-translation.ts?script&iife'
 import { relayRunButton } from './run-button-relay.ts'
+import { relayRunSettings } from './run-settings-relay.ts'
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 
@@ -21,6 +22,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const reply =
     relayRunButton(__MONICA_NATIVE_HOST__, message) ??
+    relayRunSettings(__MONICA_NATIVE_HOST__, message) ??
     relayPageTranslation(__MONICA_NATIVE_HOST__, message, sender)
   if (!reply) return false
   void reply.then(sendResponse)
