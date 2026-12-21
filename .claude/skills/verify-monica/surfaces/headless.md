@@ -59,7 +59,7 @@ SKILL.md の「起こす」の `launch.sh` と `doctor.sh --wait` で起こす�
   ```
 
 - Tab で本物の claude を起こすとき:
-  - PATH に `ocx` があると、Tab の `claude` は `ocx claude` を通って起きる（`tab show` の COMMAND に `ocx claude` と opencodex の行が並び、その子が本物の claude）。hook と権限の flag は ocx の前で付くので、Agent Session の記録は変わらない。
+  - PATH に `ocx` があると、Tab の `claude` は `ANTHROPIC_BASE_URL` などを opencodex の proxy に向けて、本物の claude を直接起こす（`ocx` の process は挟まらない）。Tab が ptyd から継いだ `ANTHROPIC_*` は上書きする。
   - 初めての directory（`GHQ_ROOT` の下の clone など）では、claude が「Yes, I trust this folder」の確認で止まり、SessionStart の hook が届かない。Bench の worktree では出ないこともあるので、キーを送る前に画面を読む。既定の選択は「No, exit」なので、`\x1b[B` を送ってから `\r` を送って Yes を選ぶ。
   - resume を確かめるときは、prompt を 1 つ送って答えを待ってから抜ける。claude は最初の prompt まで Agent Session Transcript を書かないので、prompt を送らずに抜けた Agent Session の `--resume` は `No conversation found` で終わる。
 - Agent Session の状態（dot、通知）を claude 無しで動かすには、hook の payload を CLI の hook に流す。claude と同じ経路で `recordHook` に届き、待ちの状態や理由を狙って作れる。payload の例は `packages/workbench/src/hook-payloads/`。field の欠けた payload（`tool_name` の無い PermissionRequest など）は記録されず、Backend の stderr に `ignored a hook it cannot read` が出る。Terminal Session は Workbench Ledger で live なもの（`runspace.create` で開いた Tab の `terminalSessionId`）を使う。それ以外は記録されない。通知は Backend の stdout（`out.jsonl`）に `{"type":"notify",…}` の行で出る。

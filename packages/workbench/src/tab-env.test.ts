@@ -167,7 +167,7 @@ function realClaude(): string {
   const dir = scratchDir()
   writeFakeExecutable(
     join(dir, 'claude'),
-    'printf "%s\\n" "$@"\n[ -z "${MONICA_CLAUDE_VIA_OCX+set}" ] || echo leaked-via-ocx',
+    'printf "%s\\n" "$@"\nenv | grep -E "^(ANTHROPIC|CLAUDE_CODE)_" | sort',
   )
   return dir
 }
@@ -180,9 +180,17 @@ const hookArgs = (home: string) => [
 
 function ocxOnPath(): string {
   const dir = scratchDir()
-  writeFakeExecutable(join(dir, 'ocx'), '[ "$1" = claude ] && shift\necho via-ocx\nclaude "$@"')
+  writeFakeExecutable(join(dir, 'ocx'), 'echo ran-ocx')
   return dir
 }
+
+const ocxEnv = [
+  'ANTHROPIC_BASE_URL=http://127.0.0.1:10199',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-6[1m]',
+  'ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-6[1m]',
+  'CLAUDE_CODE_AUTO_COMPACT_WINDOW=829800',
+  'CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1',
+]
 
 const inTab = { MONICA_TERMINAL_SESSION_ID: 'ts-a' }
 
@@ -218,10 +226,10 @@ test.each([
 
 test.each([
   ['', [], []],
-  [' and goes through ocx only on the first pass', ['ocx'], ['via-ocx']],
+  [' and points it at the ocx proxy', ['ocx'], ocxEnv],
 ])(
   'the claude wrapper reaches the real claude past another wrapper that hands back to the first claude on PATH%s',
-  async (_name, withOcx, before) => {
+  async (_name, withOcx, after) => {
     const home = await sharedWrapperHome()
     const real = realClaude()
     const other = scratchDir()
@@ -243,10 +251,10 @@ test.each([
 
     expect(result.code).toBe(0)
     expect(result.stdout.trimEnd().split('\n')).toEqual([
-      ...before,
       ...hookArgs(home),
       '--print',
       'hi',
+      ...after,
     ])
   },
 )
@@ -265,44 +273,45 @@ test('the claude wrapper ignores a trail another process left in the env and sti
 })
 
 test.each([
-  [
-    "a Tab's claude goes through ocx claude once, with the hook settings added once",
-    inTab,
-    ['--print', 'hi'],
-    true,
-    true,
-  ],
-  [
-    'a claude outside any Tab goes through ocx too, without the hook settings',
-    {},
-    ['--print', 'hi'],
-    true,
-    false,
-  ],
-  [
-    'a claude subcommand skips ocx, since ocx claude reads config and desktop as its own',
-    inTab,
-    ['config', 'list'],
-    false,
-    false,
-  ],
-])('the claude wrapper with ocx on PATH: %s', async (_name, env, args, viaOcx, hooked) => {
+  ["a Tab's claude", inTab, ['--print', 'hi'], true],
+  ['a claude outside any Tab', {}, ['--print', 'hi'], false],
+  ['a claude subcommand', inTab, ['config', 'list'], false],
+])(
+  'the claude wrapper with ocx on PATH points %s at the ocx proxy without running ocx',
+  async (_name, env, args, hooked) => {
+    const home = await sharedWrapperHome()
+    const real = realClaude()
+
+    const result = await claudeThroughWrapper(
+      home,
+      `${join(home, 'bin')}:${ocxOnPath()}:${real}:/usr/bin:/bin`,
+      env,
+      args,
+    )
+
+    expect(result.code).toBe(0)
+    expect(result.stdout.trimEnd().split('\n')).toEqual([
+      ...(hooked ? hookArgs(home) : []),
+      ...args,
+      ...ocxEnv,
+    ])
+  },
+)
+
+test('the claude wrapper with ocx on PATH overrides the ocx claude values a Tab inherits from the shell that started Monica', async () => {
   const home = await sharedWrapperHome()
   const real = realClaude()
 
   const result = await claudeThroughWrapper(
     home,
     `${join(home, 'bin')}:${ocxOnPath()}:${real}:/usr/bin:/bin`,
-    env,
-    args,
+    {
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5[1m]',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-5-5[1m]',
+    },
   )
 
-  expect(result.code).toBe(0)
-  expect(result.stdout.trimEnd().split('\n')).toEqual([
-    ...(viaOcx ? ['via-ocx'] : []),
-    ...(hooked ? hookArgs(home) : []),
-    ...args,
-  ])
+  expect(result.stdout.trimEnd().split('\n')).toEqual(['--print', 'hi', ...ocxEnv])
 })
 
 test('start rewrites only the shell files whose content drifted', async () => {
