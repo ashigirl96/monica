@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 記録は書いた時点の判断と事実で、古くなると参照ごと読み手のノイズになる。この skill は記録を消し、記録を指す参照をすべて片付ける。参照の中には、まだ誰かが使っている中身への案内が混ざっているので、消す前にそれを読み手の側へ移す。
 
-対象は引数が名指す置き場（`adr`・`research`）で、無ければ両方。`CLAUDE.md` と `docs/agents/` は skill の読み方を決める file で、ユーザーが自分で直すので、そのまま残す。
+対象は引数が名指す置き場（`adr`・`research`）で、無ければ両方。`CLAUDE.md` は skill の読み方を決める file で、ユーザーが自分で直すので、そのまま残す。
 
 ## 1. 読み手を全部挙げる
 
@@ -37,7 +37,7 @@ git grep -nE 'ADR-[0-9]{4}|docs/adr|docs/research' -- . ':!.claude/skills/sweep-
 
 ## 4. 確かめる
 
-- 手順 1 の grep が、残す file（`CLAUDE.md`・`docs/agents/`）にしか当たらない。
+- 手順 1 の grep が、残す file（`CLAUDE.md`）にしか当たらない。
 - `bunx oxlint`、`bunx oxfmt --check`、`bunx tsc --noEmit` が通る。worktree に `node_modules` が無ければ、先に `bun install --frozen-lockfile` を流す。`oxfmt` が設定の file を直せと言ったら `bunx oxfmt <file>` で整える。
 - データを移したなら、それを読むテストが通る。Rust の file を直したなら `cargo fmt --all --check` が通る。
 
@@ -48,4 +48,4 @@ git grep -nE 'ADR-[0-9]{4}|docs/adr|docs/research' -- . ':!.claude/skills/sweep-
 - 消した記録の本数。
 - 移したもの（データと案内の中身）とその移し先。
 - 捨てた中身。読み手から案内が消えたものは、読み手の名前を添える。
-- 残した参照（`CLAUDE.md`・`docs/agents/` の中の、もう無い置き場への言及）。
+- 残した参照（`CLAUDE.md` の中の、もう無い置き場への言及）。
