@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -295,9 +296,13 @@ test('a git that does not return in time is killed with its group, fails the cle
     writeFileSync(join(prototypes, name, 'node_modules', 'x'), 'x')
     Bun.spawnSync(['git', 'init', '-q', join(prototypes, name)], { env: process.env })
   }
+  // 掃除は readdir の順に回り、その順は filesystem によって名前順にならない。
+  const [stuck, next] = readdirSync(prototypes) as [string, string]
   // git は .git/info/exclude の FIFO を開いたまま、書き手を待ち続ける。
-  rmSync(join(prototypes, 'a', '.git', 'info', 'exclude'))
-  Bun.spawnSync(['mkfifo', join(prototypes, 'a', '.git', 'info', 'exclude')], { env: process.env })
+  rmSync(join(prototypes, stuck, '.git', 'info', 'exclude'))
+  Bun.spawnSync(['mkfifo', join(prototypes, stuck, '.git', 'info', 'exclude')], {
+    env: process.env,
+  })
   lastActiveAt(fixture, id, staleAgo())
   const realSetTimeout = globalThis.setTimeout
   const expiries: (() => void)[] = []
@@ -321,7 +326,7 @@ test('a git that does not return in time is killed with its group, fails the cle
   expect(message).toStartWith(`could not clean up the Playgrounds: ${id}: `)
   expect(message).toContain('timed out')
   expect(message).not.toContain('\n')
-  expect(existsSync(join(prototypes, 'b', 'node_modules', 'x'))).toBe(false)
+  expect(existsSync(join(prototypes, next, 'node_modules', 'x'))).toBe(false)
 })
 
 test('a Study whose prototypes cannot be read fails the cleanup on one line after the later Studies are cleaned', async () => {
