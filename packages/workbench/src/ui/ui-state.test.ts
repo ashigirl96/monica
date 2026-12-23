@@ -174,29 +174,6 @@ test('the active Runspace and Tab, the Tile kept, the collapsed sections, the si
   })
 })
 
-test('a Tile kept while a Pinned Runspace was active does not come back after a restart once that Runspace is no longer Pinned', async () => {
-  const backend = setup()
-  const { client } = backend
-  const shipIt = benchRunspace(backend)
-  await client.tab.open({ runspaceId: shipIt, ...size })
-  const pinned = await client.runspace.create({ cwd: '/work', ...size })
-  await client.tab.pin({ id: pinned.tab.id })
-  const benchLabelOf = benchesIn('acme/app', shipIt)
-  await saveFrom(
-    client,
-    (store) => {
-      store.set(activateRunspaceAtom, shipIt)
-      store.set(activateRunspaceAtom, pinned.runspaceId)
-    },
-    benchLabelOf,
-  )
-  expect(JSON.parse([...stored.values()][0]!).tile).toBe('acme/app')
-
-  await client.tab.unpin({ id: pinned.tab.id })
-
-  expect((await storeAfterRestart(client, benchLabelOf)).get(selectedTileAtom)).toBe(OUTSIDE)
-})
-
 test('the Tile kept is saved as tile, and one saved as rail is not read, leaving the Tile to follow the active Runspace', async () => {
   const backend = setup()
   const { client } = backend

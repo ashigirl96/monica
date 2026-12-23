@@ -82,29 +82,8 @@ function withFocus(state: Navigation): Step {
   return { state, focusTerminal: true }
 }
 
-function isPinned(world: World, runspaceId: string): boolean {
-  return world.tiles.pinned.includes(runspaceId)
-}
-
-function keptTileOnMove(
-  state: Navigation,
-  { from, to }: { from: World; to: World },
-  runspaceId: string,
-): string | null {
-  // Pinned はどの Tile を選んでも見えているので、移る前に見えていた Tile に留める。
-  if (isPinned(to, runspaceId)) return selectedTileOf(state, from)
-  // Repo は repo.of を待って決まるので、Tile の key を書かずに active な Runspace の Tile に従わせる。
-  return null
-}
-
-// layout を読み直して移るときは、移る前に見えていた Tile を読み直す前の layout で決める。
-function moveTo(
-  state: Navigation,
-  worlds: { from: World; to: World },
-  runspaceId: string,
-  tabId?: string,
-): Navigation {
-  const before = activeRunspaceOf(state, worlds.from.runspaces)?.id
+function activate(state: Navigation, from: World, runspaceId: string, tabId?: string): Navigation {
+  const before = activeRunspaceOf(state, from.runspaces)?.id
   return {
     activeRunspaceId: runspaceId,
     activeTabIds: tabId ? { ...state.activeTabIds, [runspaceId]: tabId } : state.activeTabIds,
@@ -112,18 +91,14 @@ function moveTo(
     recentRunspaceIds: [
       ...new Set([runspaceId, ...(before ? [before] : []), ...state.recentRunspaceIds]),
     ],
-    keptTile: runspaceId === before ? state.keptTile : keptTileOnMove(state, worlds, runspaceId),
+    // Repo は repo.of を待って決まるので、Tile の key を書かずに active な Runspace の Tile に従わせる。
+    keptTile: runspaceId === before ? state.keptTile : null,
   }
-}
-
-function activate(state: Navigation, world: World, runspaceId: string, tabId?: string): Navigation {
-  return moveTo(state, { from: world, to: world }, runspaceId, tabId)
 }
 
 // 既に active な Runspace でも、留めていた Tile からその Runspace の Tile に戻す。
 function reveal(state: Navigation, world: World, runspaceId: string, tabId?: string): Navigation {
-  const next = activate(state, world, runspaceId, tabId)
-  return isPinned(world, runspaceId) ? next : { ...next, keptTile: null }
+  return { ...activate(state, world, runspaceId, tabId), keptTile: null }
 }
 
 export function navigate(state: Navigation, entry: Entry, world: World): Step {
@@ -166,7 +141,7 @@ export function navigate(state: Navigation, entry: Entry, world: World): Step {
     case 'layout':
       return withoutFocus(readLayout(state, entry.previous, world))
     case 'restore':
-      return withoutFocus(restore(state, world))
+      return withoutFocus(restore(state))
   }
 }
 
@@ -240,18 +215,10 @@ function readLayout(current: Navigation, previous: World, world: World): Navigat
   const moved =
     front &&
     world.runspaces.find((r) => r.id !== before.id && r.tabs.some((t) => t.id === front.id))
-  if (moved) return moveTo(state, { from: previous, to: world }, moved.id, front.id)
+  if (moved) return activate(state, previous, moved.id, front.id)
   const closed = closedActiveId(state, previous, world)
   const successor = closed && successorOf(state, closed, previous, world)
-  if (successor) return moveTo(state, { from: previous, to: world }, successor)
-  const after = activeRunspaceOf(state, world.runspaces)
-  const wasPinned = before !== null && isPinned(previous, before.id)
-  const pinned = after !== null && isPinned(world, after.id)
-  // pin した Runspace はどの Tile からも抜けるので、pin した時に見えていた Tile に留める。
-  if (!wasPinned && pinned) return { ...state, keptTile: selectedTileOf(state, previous) }
-  // pin を外した Runspace は元の Tile に戻るので、その Tile を出して active な行を見せる。
-  if (wasPinned && !pinned) return { ...state, keptTile: null }
-  return state
+  return successor ? activate(state, previous, successor) : state
 }
 
 function atOrAbove<T>(items: readonly T[], index: number): T | undefined {
@@ -266,7 +233,7 @@ function closedActiveId(state: Navigation, previous: World, world: World): strin
 }
 
 function rowsOf(world: World, key: string): string[] {
-  return world.tiles.tiles.find((t) => t.key === key)?.sections.flatMap((s) => s.runspaceIds) ?? []
+  return shownRunspaceIds(world.tiles, key, new Set())
 }
 
 function successorOf(
@@ -275,8 +242,7 @@ function successorOf(
   previous: World,
   world: World,
 ): string | undefined {
-  // Pinned はどの Tile にも入らないので、見えていた Tile を閉じた Runspace の Tile とみなす。
-  const key = previous.tiles.tileKeys[closedId] ?? selectedTileOf(state, previous)
+  const key = previous.tiles.tileKeys[closedId] ?? OUTSIDE
   const recent = state.recentRunspaceIds.find((id) => world.tiles.tileKeys[id] === key)
   if (recent) return recent
   const index = rowsOf(previous, key).indexOf(closedId)
@@ -290,11 +256,9 @@ function successorOf(
     .find((id) => id !== undefined)
 }
 
-function restore(state: Navigation, world: World): Navigation {
-  const active = activeRunspaceOf(state, world.runspaces)
+function restore(state: Navigation): Navigation {
   // 留める理由の無い Tile まで戻すと、active な行が一覧に見えない状態を再起動の後へ持ち越す。
-  const keep = (active !== null && isPinned(world, active.id)) || state.keptTile === OUTSIDE
-  return keep ? state : { ...state, keptTile: null }
+  return state.keptTile === OUTSIDE ? state : { ...state, keptTile: null }
 }
 
 // 外の module は入口を通してしか書けないよう、状態の atom は export しない。

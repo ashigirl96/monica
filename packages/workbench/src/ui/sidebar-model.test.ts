@@ -17,6 +17,7 @@ import {
   buildSidebar,
   type RunspaceRow,
   rowMetaOf,
+  sectionPeersOf,
   type Sidebar,
   type SidebarInput,
 } from './sidebar-model.ts'
@@ -96,17 +97,19 @@ function shownUnder(sidebar: Sidebar, key: string) {
 }
 
 function listedRows(sidebar: Sidebar): RunspaceRow[] {
-  return sidebar.tiles.flatMap((tile) => tile.sections.flatMap((s) => s.rows))
+  return sidebar.tiles.flatMap((tile) => [...tile.pinned, ...tile.sections.flatMap((s) => s.rows)])
 }
 
 function rowOf(sidebar: Sidebar, runspaceId: string): RunspaceRow | undefined {
-  return [...sidebar.pinned, ...listedRows(sidebar)].find((row) => row.id === runspaceId)
+  return listedRows(sidebar).find((row) => row.id === runspaceId)
 }
 
 const APP = '/src/acme/app'
+const LIB = '/src/acme/lib'
 const WORKTREE = '/worktrees/acme/app/issue-1'
 const places = {
   [APP]: { repo: 'acme/app', path: 'app', branch: null },
+  [LIB]: { repo: 'acme/lib', path: 'lib', branch: null },
   [WORKTREE]: { repo: 'acme/app', path: 'issue-1', branch: 'issue-1' },
 }
 
@@ -173,7 +176,7 @@ test('a Repo with one section has no header, and its rows stay shown even if tha
   ])
 })
 
-test('a Tile counts the unread Tabs of the rows it brings up, leaving out the Pinned rows', () => {
+test('a Tile counts the unread Tabs of the rows it brings up, the Pinned rows included', () => {
   const runspaces = [
     runspaceIn('a', APP, { alsoIn: [APP] }),
     runspaceIn('pinned', APP, { pinned: true }),
@@ -185,10 +188,23 @@ test('a Tile counts the unread Tabs of the rows it brings up, leaving out the Pi
   const sidebar = sidebarOf(runspaces, { unreadOf: (id) => unread.has(id) })
 
   expect(sidebar.tiles.map((tile) => [tile.key, tile.unreadCount])).toEqual([
-    ['acme/app', 3],
+    ['acme/app', 4],
     [OUTSIDE, 0],
   ])
   expect(idsIn(sidebar, OUTSIDE)).toEqual(['home'])
+})
+
+test('a Pinned row moves by key only among the Pinned rows of its own Tile', () => {
+  const sidebar = sidebarOf([
+    runspaceIn('app1', APP, { pinned: true }),
+    runspaceIn('lib', LIB, { pinned: true }),
+    runspaceIn('app2', APP, { pinned: true }),
+  ])
+
+  expect([sectionPeersOf(sidebar, 'app1'), sectionPeersOf(sidebar, 'lib')]).toEqual([
+    ['app1', 'app2'],
+    ['lib'],
+  ])
 })
 
 test("a plain Runspace's second line starts with how many of its Tabs show each color of dot", () => {
@@ -339,9 +355,7 @@ test('a Bench being prepared, with no Tab yet, has only the setup and its number
     dot: null,
     info: '',
     infoMono: false,
-    chip: null,
     where: '#12',
-    whereMono: true,
   })
 })
 
@@ -529,7 +543,9 @@ test('jump hints number the Pinned rows and the rows shown under the selected Ti
   const { db, workbenchLedger, client, store } = bench()
   const app = ghqCheckout('acme/app')
   const lib = ghqCheckout('acme/lib')
-  const pinned = await client.runspace.create({ cwd: lib.checkout, ...size })
+  const libPinned = await client.runspace.create({ cwd: lib.checkout, ...size })
+  await client.tab.pin({ id: libPinned.tab.id })
+  const pinned = await client.runspace.create({ cwd: app.checkout, ...size })
   await client.tab.pin({ id: pinned.tab.id })
   const listed = await client.runspace.create({ cwd: app.checkout, ...size })
   await client.runspace.create({ cwd: lib.checkout, ...size })
@@ -556,7 +572,6 @@ const shell: RunspaceRow = {
   unreadCount: 0,
   agentTallies: [],
   agentDot: null,
-  repo: 'acme/app',
   bench: null,
   title: 'Read the tile',
   titleIsPath: false,
@@ -590,7 +605,7 @@ test.each([
     'a Bench',
     benchRow,
     'repo',
-    { tallies: [], dot: 'question', info: 'Read the tile', where: '#12', chip: null },
+    { tallies: [], dot: 'question', info: 'Read the tile', where: '#12' },
   ],
   [
     'a Bench being prepared',
@@ -600,34 +615,11 @@ test.each([
   ],
   [
     'a row in no Repo',
-    { ...withClaudes, repo: null },
-    'outside',
-    { tallies: withClaudes.agentTallies, info: '', where: 'packages/ui', whereMono: true },
-  ],
-  [
-    'a row in no Repo titled by its path',
-    { ...shell, repo: null, titleIsPath: true },
-    'outside',
-    null,
-  ],
-  [
-    'a Pinned row',
     withClaudes,
-    'pinned',
-    {
-      tallies: withClaudes.agentTallies,
-      dot: null,
-      chip: 'acme/app',
-      where: 'app',
-      whereMono: false,
-    },
+    'outside',
+    { tallies: withClaudes.agentTallies, info: '', where: 'packages/ui' },
   ],
-  [
-    'a Pinned Bench',
-    benchRow,
-    'pinned',
-    { tallies: [], dot: 'question', info: 'Read the tile', chip: 'acme/app', where: 'app#12' },
-  ],
+  ['a row in no Repo titled by its path', { ...shell, titleIsPath: true }, 'outside', null],
 ] as const)('the second line of %s', (_, row, place, meta) => {
   if (meta === null) expect(rowMetaOf(row, place)).toBeNull()
   else expect(rowMetaOf(row, place)).toMatchObject(meta)

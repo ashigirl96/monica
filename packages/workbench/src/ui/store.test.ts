@@ -102,7 +102,7 @@ function pinnedAndListed(store: Store) {
   const sidebar = store.get(sidebarAtom)
   const outside = sidebar.tiles.find((tile) => tile.key === OUTSIDE)
   return {
-    pinned: sidebar.pinned.map((r) => r.id),
+    pinned: outside?.pinned.map((r) => r.id) ?? [],
     listed: outside?.sections.flatMap((s) => s.rows.map((r) => r.id)) ?? [],
   }
 }
