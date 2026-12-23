@@ -140,10 +140,10 @@ test('pressing a row opens its leftmost unread Tab, or else the one last shown t
   expect(onScreen(toLastShown.state, world).tab).toBe('a.1')
 })
 
-test("making a Pinned Runspace active leaves the Tile that was shown, and making another Runspace active brings up that Runspace's Tile", () => {
+test("making a Runspace active brings up that Runspace's Tile, whether it is Pinned or not", () => {
   const world = worldOf([
     runspace('a', APP),
-    runspace('p', APP, { pinned: [0] }),
+    runspace('p', DOC, { pinned: [0] }),
     runspace('l', LIB),
   ])
   const entries = [row('l'), row('p'), row('a')]
@@ -151,7 +151,7 @@ test("making a Pinned Runspace active leaves the Tile that was shown, and making
     selectedTileOf(run(world, entries.slice(0, i + 1)).state, world),
   )
 
-  expect(tiles).toEqual(['acme/lib', 'acme/lib', 'acme/app'])
+  expect(tiles).toEqual(['acme/lib', 'acme/doc', 'acme/app'])
 })
 
 test('pressing a Tile brings up the Runspace last active under it with the Tab last shown there rather than an unread one, or else its first Runspace', () => {
@@ -198,12 +198,12 @@ test.each([
   },
 )
 
-test('a clicked notification of a Tab in a Pinned Runspace leaves the Tile that was shown, even for an unpinned Tab of a Bench holding a pin', () => {
+test("a clicked notification of a Tab in a Pinned Runspace brings up that Runspace's Tile, even for an unpinned Tab of a Bench holding a pin", () => {
   const world = worldOf(
     [
       runspace('a', APP),
       runspace('l', LIB),
-      runspace('p', LIB, { pinned: [0] }),
+      runspace('p', DOC, { pinned: [0] }),
       runspace('b', APP, { tabs: 2, pinned: [0], owned: true }),
     ],
     { benches: { b: { repo: 'acme/app', number: 1, title: 'Ship it', setup: null } } },
@@ -215,8 +215,8 @@ test('a clicked notification of a Tab in a Pinned Runspace leaves the Tile that 
   )
 
   expect(screens).toEqual([
-    { tile: 'acme/lib', runspace: 'p', tab: 'p.0' },
-    { tile: 'acme/lib', runspace: 'b', tab: 'b.1' },
+    { tile: 'acme/doc', runspace: 'p', tab: 'p.0' },
+    { tile: 'acme/app', runspace: 'b', tab: 'b.1' },
   ])
 })
 
@@ -231,6 +231,7 @@ test('cycling Runspaces goes through the Pinned rows and then the rows shown und
   const world = worldOf([
     runspace('a1', APP),
     runspace('p', APP, { pinned: [0] }),
+    runspace('lp', LIB, { pinned: [0] }),
     runspace('l', LIB),
     runspace('a2', APP),
   ])
@@ -356,7 +357,7 @@ test('a Tab not in front moved into another Runspace leaves the view, and its Ru
   expect(onScreen(opened, after).tab).toBe('a.2')
 })
 
-test('unpinning the Tab of the Pinned Runspace being shown brings up the Tile that Runspace goes back to, with its row shown there', () => {
+test('unpinning the Tab of the Pinned Runspace being shown keeps its Tile, with its row shown there', () => {
   const before = worldOf([
     runspace('a', APP),
     runspace('l', LIB),
@@ -364,11 +365,12 @@ test('unpinning the Tab of the Pinned Runspace being shown brings up the Tile th
   ])
   const after = worldOf([runspace('a', APP), runspace('l', LIB), runspace('p', LIB)])
   const shown = run(before, [row('a'), row('p')]).state
-  expect(selectedTileOf(shown, before)).toBe('acme/app')
 
   const unpinned = reload(shown, before, after)
 
-  expect(onScreen(unpinned, after)).toEqual({ tile: 'acme/lib', runspace: 'p', tab: 'p.0' })
+  const screen = { tile: 'acme/lib', runspace: 'p', tab: 'p.0' }
+  expect([onScreen(shown, before), onScreen(unpinned, after)]).toEqual([screen, screen])
+  expect(shownIn(shown, before)).toContain('p')
   expect(shownIn(unpinned, after)).toContain('p')
 })
 
@@ -555,21 +557,34 @@ test('the first Runspace shown for a saved active Runspace no longer in the layo
   expect(onScreen(reload(restored, before, after), after).runspace).toBe('l')
 })
 
-test('closing the active Pinned Runspace brings up the Runspace last active under the Tile that was shown', () => {
+test('closing the active Pinned Runspace brings up the Runspace last active under its Tile', () => {
   const rows = [
-    runspace('l', LIB),
-    runspace('a1', APP),
-    runspace('a2', APP),
+    runspace('l1', LIB),
+    runspace('l2', LIB),
+    runspace('a', APP),
     runspace('p', LIB, { pinned: [0] }),
   ]
   const before = worldOf(rows)
   const after = worldOf(rows.filter((r) => r.id !== 'p'))
-  const shown = run(before, [row('l'), row('a2'), row('p')]).state
+  const shown = run(before, [row('l2'), row('a'), row('p')]).state
+
+  expect(onScreen(reload(shown, before, after), after)).toEqual({
+    tile: 'acme/lib',
+    runspace: 'l2',
+    tab: 'l2.0',
+  })
+})
+
+test('closing the active Runspace when only a Pinned Runspace is left under its Tile brings that up, rather than a Runspace under the next Tile', () => {
+  const rows = [runspace('a', APP), runspace('l', LIB), runspace('p', APP, { pinned: [0] })]
+  const before = worldOf(rows)
+  const after = worldOf(rows.filter((r) => r.id !== 'a'))
+  const shown = run(before, [row('l'), row('a')]).state
 
   expect(onScreen(reload(shown, before, after), after)).toEqual({
     tile: 'acme/app',
-    runspace: 'a2',
-    tab: 'a2.0',
+    runspace: 'p',
+    tab: 'p.0',
   })
 })
 
@@ -586,14 +601,28 @@ test('a Runspace that is not active gone from the layout leaves the view as it i
   })
 })
 
-test('closing the active Runspace when only Pinned Runspaces are left gives way to the first Runspace', () => {
+test('closing a Pinned Runspace counts its place among the Pinned rows and then the other rows of its Tile', () => {
+  const rows = [
+    runspace('l', LIB),
+    runspace('p1', APP, { pinned: [0] }),
+    runspace('p2', APP, { pinned: [0] }),
+    runspace('a', APP),
+  ]
+  const before = worldOf(rows)
+  const after = worldOf(rows.filter((r) => r.id !== 'p2'))
+  const shown = run(before, [row('p2')]).state
+
+  expect(onScreen(reload(shown, before, after), after).runspace).toBe('a')
+})
+
+test('closing the active Runspace when only Pinned Runspaces are left brings one up with its Tile', () => {
   const rows = [runspace('p', LIB, { pinned: [0] }), runspace('a', APP)]
   const before = worldOf(rows)
   const after = worldOf(rows.filter((r) => r.id !== 'a'))
   const shown = run(before, [row('a')]).state
 
   expect(onScreen(reload(shown, before, after), after)).toEqual({
-    tile: OUTSIDE,
+    tile: 'acme/lib',
     runspace: 'p',
     tab: 'p.0',
   })
@@ -614,7 +643,12 @@ test('while the Tile for outside the Repos is kept, opening a Tab and a Runspace
 })
 
 test.each([
-  ['keeps the saved Tile when the restored active Runspace is Pinned', 'p', 'acme/lib', 'acme/lib'],
+  [
+    "brings up the Tile of the restored active Pinned Runspace, not a Repo's Tile saved before",
+    'p',
+    'acme/app',
+    'acme/lib',
+  ],
   ['keeps the saved Tile when it is the one for outside the Repos', 'a', OUTSIDE, OUTSIDE],
   ["otherwise brings up the restored active Runspace's Tile", 'a', 'acme/lib', 'acme/app'],
 ])('a restart %s', (_, activeRunspaceId, saved, shown) => {
@@ -628,16 +662,6 @@ test.each([
   const { state } = navigate(restored, { kind: 'restore' }, world)
 
   expect(onScreen(state, world)).toMatchObject({ tile: shown, runspace: activeRunspaceId })
-})
-
-test('a saved Tile kept at a restart before its Repo is known comes up once it is', () => {
-  const runspaces = [runspace('p', APP, { pinned: [0] }), runspace('a', APP), runspace('l', LIB)]
-  const early = worldOf(runspaces, { unknown: [LIB] })
-  const restored = savedNavigation({ activeRunspaceId: 'p', activeTabId: null, tile: 'acme/lib' })
-
-  const { state } = navigate(restored, { kind: 'restore' }, early)
-
-  expect(selectedTileOf(state, worldOf(runspaces))).toBe('acme/lib')
 })
 
 test('pressing a Tile after a restart brings back the Runspace active at the restart, even after visiting another Tile', () => {

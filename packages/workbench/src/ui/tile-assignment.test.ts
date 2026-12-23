@@ -102,23 +102,29 @@ test('Runspaces in no Repo are listed under the Tile at the bottom of the Rail, 
   expect(shownUnder(assignment, OUTSIDE)).toEqual([['runspaces', ['home', 'downloads']]])
 })
 
-test('Pinned Runspaces are listed apart from the Tiles, and under no Tile', () => {
+test('a Pinned Runspace is listed apart from the rows under the Tile of its own Repo only, and a Repo with only Pinned Runspaces has a Tile', () => {
   const assignment = assignTiles({
     runspaces: [
-      runspaceIn('pinned', APP, { pinned: true }),
+      runspaceIn('app', APP, { pinned: true }),
+      runspaceIn('lib', LIB, { pinned: true }),
+      runspaceIn('home', HOME, { pinned: true }),
+      runspaceIn('bench', LIB, { pinned: true, owned: true }),
       runspaceIn('plain', APP),
-      runspaceIn('home', HOME),
     ],
     places,
-    benchLabelOf: () => null,
+    benchLabelOf: (id) => (id === 'bench' ? appIssue(1) : null),
   })
 
-  expect(assignment.pinned).toEqual(['pinned'])
   expect(
-    assignment.tiles.map((tile) => [tile.key, tile.sections.flatMap((s) => s.runspaceIds)]),
+    assignment.tiles.map((tile) => [
+      tile.key,
+      tile.pinned,
+      tile.sections.flatMap((s) => s.runspaceIds),
+    ]),
   ).toEqual([
-    ['acme/app', ['plain']],
-    [OUTSIDE, ['home']],
+    ['acme/app', ['app', 'bench'], ['plain']],
+    ['acme/lib', ['lib'], []],
+    [OUTSIDE, ['home'], []],
   ])
 })
 

@@ -20,7 +20,6 @@ export type RunspaceRow = {
   unreadCount: number
   agentTallies: AgentTally[]
   agentDot: AgentDot | null
-  repo: string | null
   bench: BenchLabel | null
   title: string
   titleIsPath: boolean
@@ -43,11 +42,11 @@ export type Tile = {
   key: string
   repo: string | null
   unreadCount: number
+  pinned: RunspaceRow[]
   sections: SidebarSection[]
 }
 
 export type Sidebar = {
-  pinned: RunspaceRow[]
   tiles: Tile[]
   selected: Tile
 }
@@ -67,10 +66,6 @@ export type SidebarInput = {
 
 export function isPathTitle(title: string): boolean {
   return title === '~' || title.startsWith('~/') || title.startsWith('/')
-}
-
-export function repoName(repo: string): string {
-  return repo.slice(repo.indexOf('/') + 1)
 }
 
 // Repo は Backend への問い合わせを待って決まるので、引けるまでは cwd の末尾で出す。
@@ -104,8 +99,7 @@ function representativeOf(
 }
 
 function runspaceRow(input: SidebarInput, runspace: Runspace): RunspaceRow {
-  const assigned = input.assignment.runspaces[runspace.id]
-  const bench = assigned?.bench ?? null
+  const bench = input.assignment.runspaces[runspace.id]?.bench ?? null
   const tab = input.activeTabOf(runspace)
   const representative = bench ? representativeOf(input, runspace) : null
   const titleTab = representative?.tab ?? tab
@@ -122,7 +116,6 @@ function runspaceRow(input: SidebarInput, runspace: Runspace): RunspaceRow {
       ? []
       : tallyAgentDots(runspace.tabs.map((t) => input.agentDotOf(t.terminalSessionId))),
     agentDot: representative?.dot ?? null,
-    repo: assigned?.repo ?? null,
     bench,
     title: bench?.title || terminalTitle || path,
     titleIsPath: !bench && !terminalTitle,
@@ -153,32 +146,36 @@ function tileOf(
       rows: collapsed ? [] : rows,
     }
   })
-  return { key: tile.key, repo: tile.repo, unreadCount: sum(sections), sections }
+  const pinned = rowsOf(tile.pinned)
+  const unreadCount = sum(pinned) + sum(sections)
+  return { key: tile.key, repo: tile.repo, unreadCount, pinned, sections }
 }
 
-const EMPTY_OUTSIDE_TILE: Tile = { key: OUTSIDE, repo: null, unreadCount: 0, sections: [] }
+const EMPTY_OUTSIDE_TILE: Tile = {
+  key: OUTSIDE,
+  repo: null,
+  unreadCount: 0,
+  pinned: [],
+  sections: [],
+}
 
 export function buildSidebar(input: SidebarInput): Sidebar {
   const rows = new Map(input.runspaces.map((r) => [r.id, runspaceRow(input, r)]))
   const rowsOf = (ids: string[]) => ids.flatMap((id) => rows.get(id) ?? [])
   const tiles = input.assignment.tiles.map((tile) => tileOf(input, tile, rowsOf))
   return {
-    pinned: rowsOf(input.assignment.pinned),
     tiles,
     selected: tiles.find((tile) => tile.key === input.selectedTile) ?? EMPTY_OUTSIDE_TILE,
   }
 }
 
-// Workbench Ledger の並びは 1 本なので、並べ替えは同じセクションの中に限る。
+// Workbench Ledger の並びは 1 本なので、並べ替えは同じまとまりの中に限る。
 export function sectionPeersOf(sidebar: Sidebar, runspaceId: string): string[] {
-  const groups = [
-    sidebar.pinned,
-    ...sidebar.tiles.flatMap((tile) => tile.sections.map((s) => s.rows)),
-  ]
+  const groups = sidebar.tiles.flatMap((tile) => [tile.pinned, ...tile.sections.map((s) => s.rows)])
   return groups.find((rows) => rows.some((r) => r.id === runspaceId))?.map((r) => r.id) ?? []
 }
 
-export type ListedIn = 'pinned' | 'repo' | 'outside'
+export type ListedIn = 'repo' | 'outside'
 
 export type RowMeta = {
   setup: BenchSetup | null
@@ -186,9 +183,7 @@ export type RowMeta = {
   dot: AgentDot | null
   info: string
   infoMono: boolean
-  chip: string | null
   where: string
-  whereMono: boolean
 }
 
 export function rowMetaOf(row: RunspaceRow, listedIn: ListedIn): RowMeta | null {
@@ -196,25 +191,12 @@ export function rowMetaOf(row: RunspaceRow, listedIn: ListedIn): RowMeta | null 
   const tallies = row.agentTallies
   const dot = row.agentDot
   const info = row.bench ? row.terminalTitle : (row.branch ?? '')
-  let chip: string | null = null
   let where = ''
-  if (listedIn === 'pinned' && row.repo) {
-    chip = row.repo
-    where = repoName(row.repo) + (row.bench ? `#${row.bench.number}` : '')
-  } else if (row.bench) {
+  if (row.bench) {
     where = `#${row.bench.number}`
-  } else if (listedIn !== 'repo' && !row.titleIsPath) {
+  } else if (listedIn === 'outside' && !row.titleIsPath) {
     where = row.path
   }
   if (!setup && tallies.length === 0 && !dot && !info && !where) return null
-  return {
-    setup,
-    tallies,
-    dot,
-    info,
-    infoMono: !row.bench,
-    chip,
-    where,
-    whereMono: Boolean(row.bench) || !row.repo,
-  }
+  return { setup, tallies, dot, info, infoMono: !row.bench, where }
 }

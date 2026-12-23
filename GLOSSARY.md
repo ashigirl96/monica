@@ -67,7 +67,7 @@ Workbench のサイドバーの 1 項目。新しい Tab が開く cwd を共有
 _Avoid_: workspace
 
 **Tile（タイル）**:
-Workbench の sidebar の左端の列（Rail）に並ぶ、Repo 1 つか Repo の外を表すボタン。選ぶと、その Repo の Runspace（Repo の外の Tile なら Repo の外の Runspace）を右の一覧に出す。pin された Tab を持つ Runspace はどの Tile にも入らない。
+Workbench の sidebar の左端の列（Rail）に並ぶ、Repo 1 つか Repo の外を表すボタン。選ぶと、その Repo の Runspace（Repo の外の Tile なら Repo の外の Runspace）を右の一覧に出す。pin された Tab を持つ Runspace は、その Tile の一覧の一番上に出す。
 _Avoid_: Rail（Tile を並べた列の語）, 札
 
 **Tab（端末画面）**:

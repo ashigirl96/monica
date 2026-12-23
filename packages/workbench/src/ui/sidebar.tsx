@@ -18,7 +18,6 @@ import { activateRunspaceAtom, pickTileAtom } from './navigation.ts'
 import { keyboardClick, pointerPress, pressHandlers } from './press.ts'
 import {
   type ListedIn,
-  repoName,
   type RowMeta,
   rowMetaOf,
   type RunspaceRow,
@@ -51,6 +50,10 @@ function hueOf(repo: string) {
   let hash = 0
   for (const char of repo.toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
   return TILE_HUES[hash % TILE_HUES.length]!
+}
+
+function repoName(repo: string): string {
+  return repo.slice(repo.indexOf('/') + 1)
 }
 
 function withUnread(label: string, count: number): string {
@@ -194,20 +197,8 @@ function RowMetaLine({ meta }: { meta: RowMeta }) {
       <span className={cn('min-w-0 flex-1 truncate', meta.infoMono && 'font-mono text-[10.5px]')}>
         {meta.info}
       </span>
-      {meta.chip && (
-        <span
-          aria-hidden
-          className="size-[7px] shrink-0 rounded-[2px]"
-          style={{ background: hueOf(meta.chip).fg }}
-        />
-      )}
       {meta.where && (
-        <span
-          className={cn(
-            'max-w-[60%] min-w-0 truncate text-white/45',
-            meta.whereMono && 'font-mono text-[10.5px]',
-          )}
-        >
+        <span className="max-w-[60%] min-w-0 truncate font-mono text-[10.5px] text-white/45">
           {meta.where}
         </span>
       )}
@@ -303,7 +294,7 @@ export function TileHeading() {
 
 export function WorkbenchSidebar() {
   const sidebar = useAtomValue(sidebarAtom)
-  const { pinned, tiles, selected } = sidebar
+  const { tiles, selected } = sidebar
   const activate = useSetAtom(activateRunspaceAtom)
   const pickTile = useSetAtom(pickTileAtom)
   const moveTile = useSetAtom(moveTileAtom)
@@ -311,11 +302,11 @@ export function WorkbenchSidebar() {
   const { handlersFor, phaseOf } = useDragReorder(moveTile)
   const listedIn: ListedIn = selected.repo ? 'repo' : 'outside'
 
-  const renderRunspace = (row: RunspaceRow, at: ListedIn) => (
+  const renderRunspace = (row: RunspaceRow) => (
     <RunspaceItem
       key={row.id}
       row={row}
-      listedIn={at}
+      listedIn={listedIn}
       onActivate={() => activate(row.id)}
       hint={jumpHints.byRunspaceId[row.id]}
     />
@@ -352,19 +343,19 @@ export function WorkbenchSidebar() {
         {tiles.filter((tile) => !tile.repo).map(tileButton)}
       </div>
       <nav aria-label="Runspaces" className="min-w-0 flex-1 overflow-y-auto px-1.5 pb-4">
-        {pinned.length > 0 && (
+        {selected.pinned.length > 0 && (
           <div className="mb-0.5 flex flex-col gap-0.5 border-b border-white/[0.07] pt-1 pb-2">
             <div className="flex h-6 items-center gap-1.5 px-1.5 text-[11px] font-semibold text-white/55">
               <PinIcon size={10} strokeWidth={2.6} className="text-rose-400" />
               Pinned
             </div>
-            {pinned.map((row) => renderRunspace(row, 'pinned'))}
+            {selected.pinned.map(renderRunspace)}
           </div>
         )}
         {selected.sections.map((section) => (
           <div key={section.kind} className="mt-2 flex flex-col gap-0.5">
             {section.headed && <SectionHeader tileKey={selected.key} section={section} />}
-            {section.rows.map((row) => renderRunspace(row, listedIn))}
+            {section.rows.map(renderRunspace)}
           </div>
         ))}
       </nav>

@@ -28,13 +28,13 @@ export type AssignedSection = { kind: SectionKind; runspaceIds: string[] }
 export type AssignedTile = {
   key: string
   repo: string | null
+  pinned: string[]
   sections: AssignedSection[]
 }
 
 // cwdTileKeys は、Tile を移ったら並びの末尾へ動かす Runspace（Task が持たず、cwd から Repo が引けたもの）に限る。
 export type TileAssignment = {
-  runspaces: Record<string, { bench: BenchLabel | null; repo: string | null }>
-  pinned: string[]
+  runspaces: Record<string, { bench: BenchLabel | null }>
   tiles: AssignedTile[]
   tileKeys: Record<string, string>
   cwdTileKeys: Record<string, string>
@@ -63,33 +63,31 @@ export function assignTiles(input: TileAssignmentInput): TileAssignment {
     // GitHub の Repo 名は大小文字を区別しないので、Task の nameWithOwner と checkout の path が違っても同じ Tile にする。
     return { runspace, bench, repo, key: repo?.toLowerCase() ?? OUTSIDE }
   })
-  const listed = entries.filter((e) => !holdsPin(e.runspace))
-  const keys = new Set(listed.map((e) => e.key))
+  const keys = new Set(entries.map((e) => e.key))
   keys.delete(OUTSIDE)
   const ordered = (input.tileOrder ?? []).filter((key) => keys.has(key))
   const tiles = [...new Set([...ordered, ...keys]), OUTSIDE].map((key): AssignedTile => {
-    const under = listed.filter((e) => e.key === key)
+    const under = entries.filter((e) => e.key === key)
+    const pinned = under.filter((e) => holdsPin(e.runspace)).map((e) => e.runspace.id)
+    const listed = under.filter((e) => !holdsPin(e.runspace))
     const sections = [
       {
         kind: 'bench' as const,
-        runspaceIds: under.filter((e) => e.bench).map((e) => e.runspace.id),
+        runspaceIds: listed.filter((e) => e.bench).map((e) => e.runspace.id),
       },
       {
         kind: 'runspaces' as const,
-        runspaceIds: under.filter((e) => !e.bench).map((e) => e.runspace.id),
+        runspaceIds: listed.filter((e) => !e.bench).map((e) => e.runspace.id),
       },
     ].filter((section) => section.runspaceIds.length > 0)
-    return { key, repo: key === OUTSIDE ? null : (under[0]?.repo ?? key), sections }
+    return { key, repo: key === OUTSIDE ? null : (under[0]?.repo ?? key), pinned, sections }
   })
   return {
-    runspaces: Object.fromEntries(
-      entries.map((e) => [e.runspace.id, { bench: e.bench, repo: e.repo }]),
-    ),
-    pinned: entries.filter((e) => holdsPin(e.runspace)).map((e) => e.runspace.id),
+    runspaces: Object.fromEntries(entries.map((e) => [e.runspace.id, { bench: e.bench }])),
     tiles,
-    tileKeys: Object.fromEntries(listed.map((e) => [e.runspace.id, e.key])),
+    tileKeys: Object.fromEntries(entries.map((e) => [e.runspace.id, e.key])),
     cwdTileKeys: Object.fromEntries(
-      listed
+      entries
         .filter((e) => !e.runspace.owned && input.places[leftmostCwd(e.runspace)])
         .map((e) => [e.runspace.id, e.key]),
     ),
@@ -141,7 +139,7 @@ export function shownRunspaceIds(
 ): string[] {
   const tile = assignment.tiles.find((t) => t.key === tileKey)
   const open = tile ? tile.sections.filter((s) => !isCollapsed(tile, s.kind, collapsed)) : []
-  return [...assignment.pinned, ...open.flatMap((s) => s.runspaceIds)]
+  return [...(tile?.pinned ?? []), ...open.flatMap((s) => s.runspaceIds)]
 }
 
 type TileOrder = { tiles: readonly { key: string }[] }
