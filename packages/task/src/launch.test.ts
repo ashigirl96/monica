@@ -58,7 +58,7 @@ test('between opening its Tab and the SessionStart of its claude, a Task gets a 
   await fixture.client.run({ ref, inPlace: true })
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'running' }, reason: null }],
+    buttons: [{ ref, button: { run: 'running' }, reason: null }],
   })
   expect(await failure(fixture.client.run({ ref }))).toMatchObject({
     code: 'CONFLICT',
@@ -77,7 +77,7 @@ test('once the SessionStart makes its claude a Run, the live Run gives the runni
   await fixture.hook(terminalSessionId, 's-1', 'SessionEnd', { reason: 'exit' })
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'resume' }, reason: null }],
+    buttons: [{ ref, button: { run: 'resume' }, reason: null }],
   })
   expect(await fixture.client.run({ ref })).toMatchObject({ resumed: 's-1' })
 })
@@ -98,7 +98,7 @@ test('once the Tab of a run is closed before its claude becomes a Run, the next 
   await fixture.closeTab(terminalSessionId)
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'new' }, reason: null }],
+    buttons: [{ ref, button: { run: 'new' }, reason: null }],
   })
   expect(await fixture.client.run({ ref })).toMatchObject({ ref, resumed: null })
 })
@@ -196,7 +196,7 @@ test('a Run whose Tab was closed stays live in list and on its button, and holds
 
   expect((await client.list({})).tasks).toMatchObject([{ ref, displayState: { state: 'waiting' } }])
   expect(await client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'running' }, reason: null }],
+    buttons: [{ ref, button: { run: 'running' }, reason: null }],
   })
   const refused = await failure(client.run({ ref }))
   expect(refused.code).toBe('CONFLICT')
@@ -205,7 +205,7 @@ test('a Run whose Tab was closed stays live in list and on its button, and holds
   await fixture.exit(terminalSessionId)
 
   expect(await client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'resume' }, reason: null }],
+    buttons: [{ ref, button: { run: 'resume' }, reason: null }],
   })
 })
 

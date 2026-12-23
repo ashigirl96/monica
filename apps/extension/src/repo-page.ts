@@ -364,10 +364,8 @@ function createPanel(repo: string): Panel {
         {},
         select(EFFORTS, defaults.effort, { onChange: (v) => v && setDefault('effort', v) }),
       ),
-      promptInput(
-        defaults.prompt,
-        'ラベルの規則のプロンプトに任せる（/tackle・/triage #n など）',
-        (v) => setDefault('prompt', v),
+      promptInput(defaults.prompt, 'ラベルの規則のプロンプトに任せる（/triage #n など）', (v) =>
+        setDefault('prompt', v),
       ).cell,
       el('td'),
     )

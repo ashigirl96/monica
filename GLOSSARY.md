@@ -272,7 +272,7 @@ _Avoid_: 翻訳（単独で使うと Chat で訳させることと紛れる）, 
 _Avoid_: ページの情報, page context, capture（スクリーンショットの撮影と紛れる）
 
 **Run Settings（実行設定）**:
-repo ごとに Backend が持つ、Run を起こす claude の model・effort・初めの prompt の設定。どのラベルにも当たらないときの既定と、Label Override の並びから成る。Run Button と CLI の `run` のどちらで起こす Run にも、Backend が起こすときに同じ規則で当てる。各欄は、Issue のラベルに当たる Label Override のうち並びが先のもので、その欄を決めているものが取り、無ければ既定を使う。prompt は `{rule}`（ラベルの規則が選ぶ prompt）と `{n}`（Issue の番号）を含められ、決まらなければ今までどおりラベルの規則が選ぶ。CLI が prompt を明示したときはそれが先に立ち、resume は prompt を送らない。設定の無い repo は、opus・medium・ラベルの規則の prompt になる。Chrome Extension が repo の最上位の画面の README の上に出すパネルから編集し、変更は自動で保存する。repo を改名すると、旧名で保存した設定は使われなくなる。
+repo ごとに Backend が持つ、Run を起こす claude の model・effort・初めの prompt の設定。どのラベルにも当たらないときの既定と、Label Override の並びから成る。Run Button と CLI の `run` のどちらで起こす Run にも、Backend が起こすときに同じ規則で当てる。各欄は、Issue のラベルに当たる Label Override のうち並びが先のもので、その欄を決めているものが取り、無ければ既定を使う。prompt は `{rule}`（ラベルの規則が選ぶ prompt）と `{n}`（Issue の番号）を含められ、決まらなければラベルの規則が選ぶ。ラベルの規則が prompt を選ばない Issue では `{rule}` は空になり、残りも空なら prompt を送らずに claude を起こす。CLI が prompt を明示したときはそれが先に立ち、resume は prompt を送らない。設定の無い repo は、opus・medium・ラベルの規則の prompt になる。Chrome Extension が repo の最上位の画面の README の上に出すパネルから編集し、変更は自動で保存する。repo を改名すると、旧名で保存した設定は使われなくなる。
 _Avoid_: Run Config, Run Preset, プロジェクト設定（repo ごとの設定で、Repo の語と Project の語が紛れる）
 
 **Label Override（ラベルの上書き）**:

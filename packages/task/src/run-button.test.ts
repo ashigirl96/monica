@@ -23,12 +23,12 @@ function withOrigin() {
   return fixture
 }
 
-test('an untracked ready-for-agent Issue gets a tackle button for a new Run', async () => {
+test('an untracked ready-for-agent Issue gets a button for a new Run with no kind', async () => {
   const { github, client } = setup()
   github.issue(ref, { title: 'Ship it', labels: ['ready-for-agent'] })
 
   expect(await client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'new' }, reason: null }],
+    buttons: [{ ref, button: { run: 'new' }, reason: null }],
   })
 })
 
@@ -46,7 +46,7 @@ test('an Issue with an open Blocker gets no button, and one whose Blockers are a
   expect(await client.runButtons({ refs: [ref, 'acme/app#13'] })).toEqual({
     buttons: [
       { ref, button: null, reason: expect.stringContaining('blocked by acme/lib#3') },
-      { ref: 'acme/app#13', button: { kind: 'tackle', run: 'new' }, reason: null },
+      { ref: 'acme/app#13', button: { run: 'new' }, reason: null },
     ],
   })
 })
@@ -130,7 +130,7 @@ test('a closed Task gets a reopen button, pressing a Run shown before gives the 
 
   expect(await client.press({ ref, run: 'reopen' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'new' },
+    button: { run: 'new' },
     reason: null,
   })
   expect((await client.list({})).tasks.map((t) => t.ref)).toEqual([ref])
@@ -164,11 +164,11 @@ test('a closed Task whose repo was renamed before any sync gets its reopen butto
   })
   expect(await client.press({ ref: renamed, run: 'reopen' })).toEqual({
     ref: renamed,
-    button: { kind: 'tackle', run: 'new' },
+    button: { run: 'new' },
     reason: null,
   })
   expect(await client.runButtons({ refs: [renamed] })).toEqual({
-    buttons: [{ ref: renamed, button: { kind: 'tackle', run: 'new' }, reason: null }],
+    buttons: [{ ref: renamed, button: { run: 'new' }, reason: null }],
   })
 })
 
@@ -203,7 +203,7 @@ test('pressing Reopen of a Task reopened since does nothing and gives its Run bu
 
   expect(await client.press({ ref, run: 'reopen' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'new' },
+    button: { run: 'new' },
     reason: null,
   })
   expect(db.select().from(task).all()).toEqual(before)
@@ -233,7 +233,7 @@ test('an Issue GitHub does not return, one of a failing repo and a malformed ref
     await client.runButtons({ refs: [ref, 'acme/app#99', 'acme/lib#3', 'not a ref'] }),
   ).toEqual({
     buttons: [
-      { ref, button: { kind: 'tackle', run: 'new' }, reason: null },
+      { ref, button: { run: 'new' }, reason: null },
       { ref: 'acme/app#99', button: null, reason: null },
       { ref: 'acme/lib#3', button: null, reason: null },
       { ref: 'not a ref', button: null, reason: null },
@@ -256,16 +256,16 @@ async function typedClaude(fixture: Fixture, count = 1) {
 
 const tabCount = ({ db }: Pick<Fixture, 'db'>) => db.select().from(tab).all().length
 
-test('pressing a tackle Run tracks the Issue, types claude with /tackle into a Tab of its Bench and gives the running button', async () => {
+test('pressing the Run of a ready-for-agent Issue tracks it, types claude with no prompt into a Tab of its Bench and gives the running button', async () => {
   const fixture = withOrigin()
   fixture.github.issue(ref, { title: 'Ship it', labels: ['ready-for-agent'] })
 
   expect(await fixture.client.press({ ref, run: 'new' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'running' },
+    button: { run: 'running' },
     reason: null,
   })
-  expect(await typedClaude(fixture)).toEqual(["claude --effort medium --model opus '/tackle'\r"])
+  expect(await typedClaude(fixture)).toEqual(['claude --effort medium --model opus\r'])
   expect((await fixture.client.list({})).tasks.map((t) => t.ref)).toEqual([ref])
   expect(await fixture.client.bench.list()).toHaveLength(1)
 })
@@ -459,8 +459,8 @@ test('pressing Run picks the prompt from the Issue read when the sync that follo
 
   const pressed = await pressHeldUntilSync(fixture, () => fixture.github.fail('acme/app'))
 
-  expect(pressed).toEqual({ ref, button: { kind: 'tackle', run: 'running' }, reason: null })
-  expect(await typedClaude(fixture)).toEqual(["claude --effort medium --model opus '/tackle'\r"])
+  expect(pressed).toEqual({ ref, button: { run: 'running' }, reason: null })
+  expect(await typedClaude(fixture)).toEqual(['claude --effort medium --model opus\r'])
 })
 
 test('pressing a Run fails without tracking when GitHub cannot be read', async () => {
@@ -516,7 +516,7 @@ test('an Issue whose Task has a live Run gets a running button, and pressing a R
   await liveRun(fixture)
   const tabs = tabCount(fixture)
 
-  const running = { ref, button: { kind: 'tackle', run: 'running' }, reason: null } as const
+  const running = { ref, button: { run: 'running' }, reason: null } as const
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({ buttons: [running] })
   expect(await fixture.client.press({ ref, run: 'new' })).toEqual(running)
   expect(tabCount(fixture)).toBe(tabs)
@@ -531,7 +531,7 @@ test('pressing Resume of a Task whose Run is live again does nothing and gives t
 
   expect(await fixture.client.press({ ref, run: 'resume' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'running' },
+    button: { run: 'running' },
     reason: null,
   })
   expect(tabCount(fixture)).toBe(tabs)
@@ -545,7 +545,7 @@ test('pressing a Run of a Task whose Run has ended since does not resume it and 
 
   expect(await fixture.client.press({ ref, run: 'new' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'resume' },
+    button: { run: 'resume' },
     reason: null,
   })
   expect(tabCount(fixture)).toBe(tabs)
@@ -561,7 +561,7 @@ test('pressing Resume of a Task whose Bench was opened anew since starts no Run 
 
   expect(await fixture.client.press({ ref, run: 'resume' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'new' },
+    button: { run: 'new' },
     reason: null,
   })
   expect(tabCount(fixture)).toBe(tabs)
@@ -574,11 +574,11 @@ test('an Issue whose Task has an ended Run gets a resume button, and pressing it
   await end()
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'resume' }, reason: null }],
+    buttons: [{ ref, button: { run: 'resume' }, reason: null }],
   })
   expect(await fixture.client.press({ ref, run: 'resume' })).toEqual({
     ref,
-    button: { kind: 'tackle', run: 'running' },
+    button: { run: 'running' },
     reason: null,
   })
   expect((await typedClaude(fixture, 2)).at(-1)).toBe(
@@ -601,7 +601,7 @@ test('an Issue with an open Blocker whose Task has a live Run gets a running but
   blockOnGitHub(fixture)
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'running' }, reason: null }],
+    buttons: [{ ref, button: { run: 'running' }, reason: null }],
   })
 })
 
@@ -612,7 +612,7 @@ test('an Issue with an open Blocker whose Task has an ended Run gets a resume bu
   blockOnGitHub(fixture)
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'resume' }, reason: null }],
+    buttons: [{ ref, button: { run: 'resume' }, reason: null }],
   })
   const requested = fixture.github.requests.length
   await fixture.client.press({ ref, run: 'resume' })
@@ -629,11 +629,11 @@ test('a closed Issue whose open Task has a live Run gets a running button, and o
   fixture.github.issue(ref, { title: 'Ship it', state: 'closed', labels: ['ready-for-agent'] })
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'running' }, reason: null }],
+    buttons: [{ ref, button: { run: 'running' }, reason: null }],
   })
   await end()
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'resume' }, reason: null }],
+    buttons: [{ ref, button: { run: 'resume' }, reason: null }],
   })
 })
 
@@ -739,7 +739,7 @@ test('pressing Resume of a sub-issue whose parent has stopped being a spec on Gi
 
   expect(await fixture.client.press({ ref: subIssue, run: 'resume' })).toEqual({
     ref: subIssue,
-    button: { kind: 'tackle', run: 'running' },
+    button: { run: 'running' },
     reason: null,
   })
   expect((await typedClaude(fixture, 3)).at(-1)).toBe(
@@ -753,7 +753,7 @@ test('a sub-issue with a live Run gets a running button while its spec has a liv
   await startSpec()
 
   expect(await fixture.client.runButtons({ refs: [subIssue] })).toEqual({
-    buttons: [{ ref: subIssue, button: { kind: 'tackle', run: 'running' }, reason: null }],
+    buttons: [{ ref: subIssue, button: { run: 'running' }, reason: null }],
   })
 })
 
@@ -797,7 +797,7 @@ test('a Task whose Bench was closed and reopened gets a button for a new Run, no
   await fixture.client.reopen({ ref })
 
   expect(await fixture.client.runButtons({ refs: [ref] })).toEqual({
-    buttons: [{ ref, button: { kind: 'tackle', run: 'new' }, reason: null }],
+    buttons: [{ ref, button: { run: 'new' }, reason: null }],
   })
 })
 
@@ -828,11 +828,11 @@ test('no sub-issue of a spec gets a button while the spec has a live Run, whatev
 })
 
 test.each([
-  ['a triage Issue', ['needs-triage'], ['ready-for-agent'], 'tackle'],
-  ['a wayfinder map', ['wayfinder:map'], ['wayfinder:task'], 'wayfinder'],
+  ['a triage Issue', ['needs-triage'], ['ready-for-agent'], {}],
+  ['a wayfinder map', ['wayfinder:map'], ['wayfinder:task'], { kind: 'wayfinder' }],
 ] as const)(
   'a sub-issue of %s with a live Run keeps its button',
-  async (_, parentLabels, childLabels, kind) => {
+  async (_, parentLabels, childLabels, picked) => {
     const fixture = setup()
     const child = 'acme/app#13'
     fixture.github.issue(child, { title: 'Part', labels: [...childLabels], parent: ref })
@@ -840,7 +840,7 @@ test.each([
     await liveRun(fixture, [...parentLabels])
 
     expect(await fixture.client.runButtons({ refs: [child] })).toEqual({
-      buttons: [{ ref: child, button: { kind, run: 'new' }, reason: null }],
+      buttons: [{ ref: child, button: { ...picked, run: 'new' }, reason: null }],
     })
   },
 )
@@ -873,7 +873,7 @@ test('pressing the Run of a sub-issue whose spec gets a live Run while it is bei
   expect(tabCount(fixture)).toBe(1)
 })
 
-test('a sub-issue of a spec whose Run has ended gets a tackle button', async () => {
+test('a sub-issue of a spec whose Run has ended gets a button', async () => {
   const fixture = setup()
   const child = 'acme/app#13'
   fixture.github.issue(child, { title: 'Part', labels: ['ready-for-agent'], parent: ref })
@@ -882,7 +882,7 @@ test('a sub-issue of a spec whose Run has ended gets a tackle button', async () 
   await end()
 
   expect(await fixture.client.runButtons({ refs: [child] })).toEqual({
-    buttons: [{ ref: child, button: { kind: 'tackle', run: 'new' }, reason: null }],
+    buttons: [{ ref: child, button: { run: 'new' }, reason: null }],
   })
 })
 

@@ -107,15 +107,15 @@ export const runErrors = {
 }
 
 export const PromptKindSchema = z
-  .enum(['tackle', 'implement-spec', 'triage', 'wayfinder'])
+  .enum(['implement-spec', 'triage', 'wayfinder'])
   .describe(
-    'what the Run is started with; tackle leaves the prompt out for /tackle, implement-spec sends /implement-spec #<n> for an Issue with open sub-issues, triage sends /triage #<n>, and wayfinder sends /wayfinder <n> for a map or /wayfinder <map> <n> for an Issue under one',
+    'what the Run is started with; implement-spec sends /implement-spec #<n> for an Issue with open sub-issues, triage sends /triage #<n>, and wayfinder sends /wayfinder <n> for a map or /wayfinder <map> <n> for an Issue under one',
   )
 
 export const RunButtonSchema = z.union([
   z.object({
     kind: PromptKindSchema.optional().describe(
-      'absent on a resume or running button of an Issue whose labels pick no prompt',
+      'absent when the labels of the Issue pick no prompt',
     ),
     run: z
       .enum(['new', 'resume', 'running'])
@@ -285,7 +285,7 @@ export const contract = {
   run: meta
     .meta({
       description:
-        'Start claude with a first prompt (/tackle if left out) in a new Tab of the Bench of an open Task, tracking the Issue and opening and preparing the Bench first, or resume the last claude of the Bench once it has ended',
+        'Start claude, with a first prompt if given, in a new Tab of the Bench of an open Task, tracking the Issue and opening and preparing the Bench first, or resume the last claude of the Bench once it has ended',
       cli: true,
     })
     .errors(runErrors)
@@ -296,7 +296,8 @@ export const contract = {
           .string()
           .meta({
             positional: true,
-            description: 'the first prompt to claude; /tackle if left out, and nothing on a resume',
+            description:
+              'the first prompt to claude; the one of the Run Settings if left out, and nothing on a resume',
           })
           .optional(),
         inPlace: z

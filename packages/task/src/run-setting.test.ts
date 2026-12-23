@@ -117,19 +117,17 @@ test('pressing a Run types the model, effort and prompt of the override that the
   ])
 })
 
-test('pressing a tackle Run with a prompt template expands {rule} to /tackle, and with none keeps the label rule', async () => {
+test('pressing the Run of an Issue whose labels pick no prompt expands {rule} to nothing', async () => {
   const fixture = withOrigin()
   await fixture.client.runSettings.set({
     repo: 'acme/app',
-    settings: configured({ effort: 'xhigh', prompt: 'ship it: {rule}' }),
+    settings: configured({ effort: 'xhigh', prompt: 'ship it{rule}' }),
   })
   fixture.github.issue(ref, { title: 'Ship it', labels: ['ready-for-agent'] })
 
   await fixture.client.press({ ref, run: 'new' })
 
-  expect(await typedClaude(fixture)).toEqual([
-    "claude --effort xhigh --model opus 'ship it: /tackle'\r",
-  ])
+  expect(await typedClaude(fixture)).toEqual(["claude --effort xhigh --model opus 'ship it'\r"])
 })
 
 function inPlaceBench(fixture: Fixture) {
@@ -150,18 +148,28 @@ test('run from the CLI with a prompt sends that prompt, whatever the template, a
   expect(await typedClaude(fixture)).toEqual(["claude --effort max --model fable 'fix the bug'\r"])
 })
 
-test('run from the CLI with no prompt sends the template with {rule} as /tackle, or /tackle when there is none', async () => {
+test('run from the CLI with no prompt sends the template with {rule} as nothing, and no prompt when nothing is left or there is no template', async () => {
   const withTemplate = setup()
   inPlaceBench(withTemplate)
   await withTemplate.client.runSettings.set({
     repo: 'acme/app',
-    settings: configured({ prompt: '{rule} on #{n}' }),
+    settings: configured({ prompt: 'work on #{n}{rule}' }),
   })
   withTemplate.github.issue(ref, { title: 'Ship it' })
   await withTemplate.client.run({ ref, inPlace: true })
   expect(await typedClaude(withTemplate)).toEqual([
-    "claude --effort medium --model opus '/tackle on #12'\r",
+    "claude --effort medium --model opus 'work on #12'\r",
   ])
+
+  const ruleOnly = setup()
+  inPlaceBench(ruleOnly)
+  await ruleOnly.client.runSettings.set({
+    repo: 'acme/app',
+    settings: configured({ prompt: '{rule}' }),
+  })
+  ruleOnly.github.issue(ref, { title: 'Ship it' })
+  await ruleOnly.client.run({ ref, inPlace: true })
+  expect(await typedClaude(ruleOnly)).toEqual(['claude --effort medium --model opus\r'])
 
   const without = setup()
   inPlaceBench(without)
@@ -171,7 +179,7 @@ test('run from the CLI with no prompt sends the template with {rule} as /tackle,
   })
   without.github.issue(ref, { title: 'Ship it' })
   await without.client.run({ ref, inPlace: true })
-  expect(await typedClaude(without)).toEqual(["claude --effort medium --model haiku '/tackle'\r"])
+  expect(await typedClaude(without)).toEqual(['claude --effort medium --model haiku\r'])
 })
 
 async function endedRun(fixture: Fixture) {

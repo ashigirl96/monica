@@ -39,7 +39,6 @@ Preconditions:
 ## Gotchas
 
 - `--in-place` は ref の後ろに置く。`task run --in-place <ref>` は ref を真偽値として読み、`BAD_REQUEST: option '--in-place [boolean]' argument '<ref>' is invalid` と exit 1 で断る。
-- prompt を省くと、Tab の claude に本物の `/tackle` が送られる。claude は権限の確認なしで動き、`--in-place` の時点の checkout の origin は本物の GitHub なので、branch や PR を外に出しうる。
 - 同じ Task の生きている Run を `--fork` すると `CONFLICT: <ref> has a live Run …` で断られる。fork 元は別の Task か Bench の外の claude にする。
 - 生きている claude（待ちを含む）が Bench にあると、close は `CLOSE_REFUSED: … is a live Run` で断る。`/exit` で終えるか `--force` を付ける。
 - 準備の失敗は `task show` と `err.log` には出ない。`task run` の出力と `task list` の STATE で見る。
