@@ -94,7 +94,7 @@ async function stateOf({ client }: Fixture) {
   return (await client.list({})).tasks.find((t) => t.ref === ref)!.displayState
 }
 
-test('run opens a new Tab at the end of the Bench, starts its shell at 24x80 and types claude with /tackle into it', async () => {
+test('run opens a new Tab at the end of the Bench, starts its shell at 24x80 and types claude with no prompt into it', async () => {
   const fixture = await tracked()
 
   const output = await fixture.client.run({ ref })
@@ -121,7 +121,7 @@ test('run opens a new Tab at the end of the Bench, starts its shell at 24x80 and
     {
       op: 'write',
       session_id: output.terminalSessionId,
-      data: "claude --effort medium --model opus '/tackle'\r",
+      data: 'claude --effort medium --model opus\r',
     },
   ])
 })
@@ -176,7 +176,7 @@ test('run of an untracked Issue tracks it, prepares its Bench and starts claude 
     { ref, title: 'Ship it', cwd: fixture.cwd },
   ])
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -222,12 +222,12 @@ test('run returns while ptyd cannot be reached, leaving its Tab starting; once p
     {
       op: 'write',
       session_id: output.terminalSessionId,
-      data: "claude --effort medium --model opus '/tackle'\r",
+      data: 'claude --effort medium --model opus\r',
     },
   ])
 })
 
-test("run resumes the claude of the last Run once it has ended, sending it no /tackle, in a new Tab in that claude's cwd, and makes no new Run", async () => {
+test("run resumes the claude of the last Run once it has ended, sending it no prompt, in a new Tab in that claude's cwd, and makes no new Run", async () => {
   const fixture = await tracked()
   const where = join(fixture.cwd, 'packages/app')
   const first = await endedRun(fixture, { cwd: where })
@@ -326,7 +326,7 @@ test("run starts a new claude when the Task's Runs all began before its Bench, a
 
   expect(output.resumed).toBeNull()
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -338,7 +338,7 @@ test('run starts a new claude rather than resume one that left no Agent Session 
 
   expect(output.resumed).toBeNull()
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -449,7 +449,7 @@ test('run --force starts a new Run of a Task whose Issue is closed', async () =>
   const output = await fixture.client.run({ ref, force: true })
 
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -496,7 +496,7 @@ test('run --force starts a new Run past the open Blockers', async () => {
   const output = await fixture.client.run({ ref, force: true })
 
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -538,7 +538,7 @@ test('when GitHub cannot be reached, run judges the gate on the copy and warns h
     ),
   ])
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus '/tackle'\r",
+    data: 'claude --effort medium --model opus\r',
   })
 })
 
@@ -579,7 +579,7 @@ async function seenAgentSession(
   return sessionId
 }
 
-test('run --fork types claude resuming the Agent Session with --fork-session and /tackle into a new Tab of the Bench', async () => {
+test('run --fork types claude resuming the Agent Session with --fork-session and no prompt into a new Tab of the Bench', async () => {
   const fixture = await tracked()
   const fork = await seenAgentSession(fixture)
 
@@ -588,7 +588,7 @@ test('run --fork types claude resuming the Agent Session with --fork-session and
   expect(output).toMatchObject({ benchCreated: true, resumed: null, forked: 's-0' })
   expect(await benchTabs(fixture)).toMatchObject([{ id: output.tabId, cwd: fixture.cwd }])
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus --resume 's-0' --fork-session '/tackle'\r",
+    data: "claude --effort medium --model opus --resume 's-0' --fork-session\r",
   })
 })
 
@@ -612,7 +612,7 @@ test('run --fork starts a new Run rather than resume the ended Run of the Task',
 
   expect(output).toMatchObject({ resumed: null, forked: 's-0' })
   expect((await typedInto(fixture, output.terminalSessionId)).at(-1)).toMatchObject({
-    data: "claude --effort medium --model opus --resume 's-0' --fork-session '/tackle'\r",
+    data: "claude --effort medium --model opus --resume 's-0' --fork-session\r",
   })
 })
 

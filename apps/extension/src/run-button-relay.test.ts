@@ -30,7 +30,7 @@ function fakeBackend() {
           buttons: input.refs.map((ref) => ({
             ref,
             ...(ref.endsWith('#12')
-              ? { button: { kind: 'tackle' as const, run: 'new' as const }, reason: null }
+              ? { button: { run: 'new' as const }, reason: null }
               : { button: null, reason: `${ref} has no label that picks a prompt` }),
           })),
         }
@@ -41,7 +41,7 @@ function fakeBackend() {
           throw new ORPCError('PRECONDITION_FAILED', { message: BENCH_FAILED })
         return {
           ref: input.ref,
-          button: { kind: 'tackle' as const, run: 'running' as const },
+          button: { run: 'running' as const },
           reason: null,
         }
       }),
@@ -90,7 +90,7 @@ test('the relay asks the native host and tells the buttons the Backend gives for
 
   expect(reply).toEqual({
     buttons: [
-      { ref: 'acme/app#12', button: { kind: 'tackle', run: 'new' }, reason: null },
+      { ref: 'acme/app#12', button: { run: 'new' }, reason: null },
       {
         ref: 'acme/app#13',
         button: null,
@@ -111,7 +111,7 @@ test('the relay presses the ref with the run shown, and gives back the row the B
   expect(
     await relayRunButton(HOST, { type: 'monica.press', ref: 'acme/app#12', run: 'new' }),
   ).toEqual({
-    row: { ref: 'acme/app#12', button: { kind: 'tackle', run: 'running' }, reason: null },
+    row: { ref: 'acme/app#12', button: { run: 'running' }, reason: null },
   })
   expect(
     await relayRunButton(HOST, { type: 'monica.press', ref: 'acme/app#13', run: 'reopen' }),

@@ -9,7 +9,7 @@ import { type Bench, type BenchDeps, prepareBench } from './bench.ts'
 import type { RunOutput } from './contract.ts'
 import type { FoundTask } from './open-task.ts'
 import { formatRef } from './ref.ts'
-import { DEFAULT_PROMPT, type ResolvedRunSettings, unsendableReason } from './run-settings.ts'
+import { type ResolvedRunSettings, unsendableReason } from './run-settings.ts'
 
 export type Launch = {
   ref: string
@@ -122,18 +122,16 @@ export function refuseUnforkable(reader: Pick<Db, 'select'>, fork: string | unde
   }
 }
 
-// resume する claude は tackle の途中か後なので、既定の prompt を送ると branch を切るところからやり直す。
 function claudeCommand(
   { resumed, forked }: Launch,
   prompt: string | undefined,
   { model, effort }: Pick<ResolvedRunSettings, 'model' | 'effort'>,
 ): string {
-  const forkArgs = forked === null ? [] : ['--resume', quote(forked), '--fork-session']
-  const words =
-    resumed === null
-      ? [...forkArgs, quote(prompt ?? DEFAULT_PROMPT)]
-      : ['--resume', quote(resumed), ...(prompt === undefined ? [] : [quote(prompt)])]
-  return ['claude', '--effort', effort, '--model', model, ...words].join(' ')
+  const words = ['claude', '--effort', effort, '--model', model]
+  if (resumed !== null) words.push('--resume', quote(resumed))
+  else if (forked !== null) words.push('--resume', quote(forked), '--fork-session')
+  if (prompt !== undefined) words.push(quote(prompt))
+  return words.join(' ')
 }
 
 // single quote の中では ' を escape できないので、一度閉じて \' を挟み、開き直す。

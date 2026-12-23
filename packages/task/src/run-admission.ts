@@ -27,7 +27,7 @@ import {
   resumeOf,
 } from './run-claude.ts'
 import { runSettingsOf } from './run-setting.ts'
-import { DEFAULT_PROMPT, expandPrompt, resolveRunSettings } from './run-settings.ts'
+import { expandPrompt, resolveRunSettings } from './run-settings.ts'
 import { liveRunsOf, runToResume } from './run.ts'
 import { issue } from './schema.ts'
 import type { SyncDeps } from './sync.ts'
@@ -236,7 +236,10 @@ function newRunPrompt(
 ): string | undefined {
   if (given !== undefined) return given
   if (template === null) return rule
-  return expandPrompt(template, { rule: rule ?? DEFAULT_PROMPT, number })
+  const expanded = expandPrompt(template, { rule: rule ?? '', number })
+  if (expanded.trim() === '') return undefined
+  refuseUnsendable(expanded)
+  return expanded
 }
 
 function cliError(refusal: Refusal, errors: RunErrors): Error {
@@ -430,9 +433,9 @@ const isMap = (labelled: Labelled) => labelled.labels.includes('wayfinder:map')
 const isSpec = (labelled: Labelled) =>
   labelled.labels.includes('ready-for-agent') && !isMap(labelled) && labelled.subIssues.open > 0
 
-type LabelVerdict = { kind: PromptKind } | { message: string }
+type LabelVerdict = { kind: PromptKind | undefined } | { message: string }
 
-const kind = (picked: PromptKind): LabelVerdict => ({ kind: picked })
+const kind = (picked: PromptKind | undefined): LabelVerdict => ({ kind: picked })
 
 // 上から順に当て、最初に決まった答えを使う。種類やボタンを出さない条件は、行を足して増やす。
 const labelRules: ((facts: IssueFacts) => LabelVerdict | undefined)[] = [
@@ -449,7 +452,7 @@ const labelRules: ((facts: IssueFacts) => LabelVerdict | undefined)[] = [
   },
   (facts) => {
     if (!facts.labels.includes('ready-for-agent')) return undefined
-    if (facts.subIssues.total === 0) return kind('tackle')
+    if (facts.subIssues.total === 0) return kind(undefined)
     return facts.subIssues.open > 0
       ? kind('implement-spec')
       : { message: `${formatRef(facts)} is a spec whose sub-issues are all closed` }
@@ -468,11 +471,8 @@ function labelVerdict(facts: IssueFacts): LabelVerdict {
   return { message: `${formatRef(facts)} has no label that picks a prompt` }
 }
 
-// tackle は prompt を渡さず、run の既定（新しい Run なら /tackle）に任せる。
-function promptOf(picked: PromptKind, facts: IssueFacts): string | undefined {
+function promptOf(picked: PromptKind, facts: IssueFacts): string {
   switch (picked) {
-    case 'tackle':
-      return undefined
     case 'implement-spec':
       return `/implement-spec #${facts.number}`
     case 'triage':

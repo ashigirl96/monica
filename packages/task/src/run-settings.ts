@@ -1,10 +1,8 @@
 import { z } from 'zod'
 
-export const DEFAULT_PROMPT = '/tackle'
-
-// 空の prompt は素の claude を起こす抜け道になり、shell に打鍵した制御文字は Enter や Ctrl-C として働く。
+// shell に打鍵した制御文字は Enter や Ctrl-C として働く。
 export function unsendableReason(prompt: string): string | null {
-  if (prompt.trim() === '') return `is empty; leave it out to send ${DEFAULT_PROMPT}`
+  if (prompt.trim() === '') return 'is empty; leave it out to send none'
   if (/\p{Cc}/u.test(prompt)) {
     return 'has a control character such as a newline, which the shell would take as a key'
   }
@@ -18,7 +16,9 @@ export const EffortSchema = z.enum(['low', 'medium', 'high', 'xhigh', 'max'])
 
 export const PromptTemplateSchema = z
   .string()
-  .describe('the first prompt; {rule} is the prompt the labels pick and {n} the Issue number')
+  .describe(
+    'the first prompt; {rule} is the prompt the labels pick, empty when they pick none, and {n} the Issue number',
+  )
   .superRefine((prompt, ctx) => {
     const reason = unsendableReason(prompt)
     if (reason) ctx.addIssue({ code: 'custom', message: `the prompt ${reason}` })
