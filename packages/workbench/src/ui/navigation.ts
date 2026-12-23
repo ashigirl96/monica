@@ -257,7 +257,7 @@ function successorOf(
 }
 
 function restore(state: Navigation): Navigation {
-  // 留める理由の無い Tile まで戻すと、active な行が一覧に見えない状態を再起動の後へ持ち越す。
+  // 前の版は Repo の Tile も保存したので、そのまま戻すと active な行が一覧に見えないことがある。
   return state.keptTile === OUTSIDE ? state : { ...state, keptTile: null }
 }
 

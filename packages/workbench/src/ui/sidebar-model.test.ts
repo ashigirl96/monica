@@ -489,6 +489,28 @@ test('moving a Runspace down past another of its Repo by key keeps the Tiles in 
   expect(idsIn(sidebar, 'acme/app')).toEqual([second.runspaceId, first.runspaceId])
 })
 
+test("a Pinned Runspace whose shell moves into another Repo goes to the bottom of the Pinned rows under that Repo's Tile", async () => {
+  const { client, store } = bench()
+  onCleanup(appendRunspacesJoiningTile(store))
+  const app = ghqCheckout('acme/app')
+  const lib = ghqCheckout('acme/lib')
+  const moving = await client.runspace.create({ cwd: app.checkout, ...size })
+  const inLib = await client.runspace.create({ cwd: lib.checkout, ...size })
+  for (const { tab } of [moving, inLib]) await client.tab.pin({ id: tab.id })
+  await store.set(reloadAtom)
+  await until(store, sidebarAtom, (s) => s.tiles.length === 3)
+
+  await store.set(updateTabCwdAtom, moving.tab.id, lib.checkout)
+  await store.set(reloadAtom)
+  await until(store, layoutAtom, (layout) => layout?.runspaces.at(-1)?.id === moving.runspaceId)
+
+  const { tiles } = store.get(sidebarAtom)
+  expect(tiles.map((tile) => [tile.key, tile.pinned.map((row) => row.id)])).toEqual([
+    ['acme/lib', [inLib.runspaceId, moving.runspaceId]],
+    [OUTSIDE, []],
+  ])
+})
+
 test("a Runspace whose shell moves into another Repo goes to the bottom of the rows under that Repo's Tile, one that steps out of the Repos and back stays put, and a Repo new to the Rail gets a Tile below the others", async () => {
   const { db, workbenchLedger, client, store } = bench()
   onCleanup(appendRunspacesJoiningTile(store))

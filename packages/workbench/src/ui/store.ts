@@ -422,7 +422,7 @@ const moveRunspaceToEndAtom = atom(null, (get, set, id: string) =>
   moveRunspace(get, set, id, (get(layoutAtom)?.runspaces.length ?? 0) - 1),
 )
 
-// Tile の順も Tile の中の行の順も Workbench Ledger の並びで決まるので、別の Repo に入った Runspace は末尾へ送って一番下に出す。
+// Tile の順も Tile の中の行の順も Workbench Ledger の並びで決まるので、別の Repo に入った Runspace は末尾へ送り、Pinned かセクションの一番下に出す。
 export function appendRunspacesJoiningTile(store: Store): () => void {
   // まだどの Repo にも入っていない Runspace は OUTSIDE を持つ。
   const lastTileKeys: Record<string, string> = {}
@@ -455,7 +455,7 @@ export const moveActiveRunspaceAtom = action(async (get, set, direction: 'up' | 
   const peers = sectionPeersOf(get(sidebarAtom), active.id)
   const neighbor = peers[peers.indexOf(active.id) + (direction === 'up' ? -1 : 1)]
   if (!neighbor) return
-  // Tile の順は Tile の最初の行の位置で決まるので、後ろの行を前の行の位置へ動かし、前の位置を保つ。
+  // Tile の順は drag で並べるまで、Workbench Ledger で最も前にある Runspace の位置で決まるので、後ろの行を前の行の位置へ動かし、前の位置を保つ。
   if (direction === 'up') await moveRunspaceTo(get, set, active.id, neighbor)
   else await moveRunspaceTo(get, set, neighbor, active.id)
 })
